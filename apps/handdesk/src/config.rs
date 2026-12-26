@@ -22,9 +22,9 @@ impl Default for FunctionBindings {
         Self {
             cursor_clutch: "Point".into(),
             primary_click: "Pinch".into(),
-            secondary_click: "Peace".into(),
-            action_slot_1: "ThumbsUp".into(),
-            action_slot_2: "OpenPalm".into(),
+            secondary_click: "(None)".into(),
+            action_slot_1: "(None)".into(),
+            action_slot_2: "(None)".into(),
         }
     }
 }
@@ -34,7 +34,8 @@ fn default_match_threshold() -> f32 {
 }
 
 fn default_cursor_enabled() -> bool {
-    true
+    // Off by default: cursor control is opt-in from Settings.
+    false
 }
 
 fn default_cursor_speed() -> f32 {
@@ -291,6 +292,10 @@ pub fn default_action_rules() -> Vec<actions::dispatcher::GestureActionRule> {
     );
     swipe_prev.is_dynamic = true;
 
+    // Deliberately minimal and conflict-free: no volume repeat on
+    // Fist/OpenPalm, no Peace (was both Task View / Show Desktop and
+    // secondary click), no site launching, no bimanual desktop/terminal.
+    // Users add their own rules in Gesture Studio.
     vec![
         actions::dispatcher::GestureActionRule::new(
             "Play / Pause Media",
@@ -299,72 +304,8 @@ pub fn default_action_rules() -> Vec<actions::dispatcher::GestureActionRule> {
             actions::dispatcher::ActionType::MediaPlayPause,
             actions::dispatcher::TriggerMode::OnTrigger,
         ),
-        actions::dispatcher::GestureActionRule::new(
-            "Volume Up",
-            "Fist",
-            actions::dispatcher::HandFilter::Any,
-            actions::dispatcher::ActionType::VolumeUp,
-            actions::dispatcher::TriggerMode::RepeatWhileHeld { interval_ms: 200 },
-        ),
-        actions::dispatcher::GestureActionRule::new(
-            "Volume Down",
-            "OpenPalm",
-            actions::dispatcher::HandFilter::Any,
-            actions::dispatcher::ActionType::VolumeDown,
-            actions::dispatcher::TriggerMode::RepeatWhileHeld { interval_ms: 200 },
-        ),
         swipe_next,
         swipe_prev,
-        actions::dispatcher::GestureActionRule::new(
-            "Open YouTube",
-            "ThreeFingers",
-            actions::dispatcher::HandFilter::Right,
-            actions::dispatcher::ActionType::LaunchUrl {
-                url: "https://www.youtube.com".into(),
-                browser: "Default".into(),
-                new_window: false,
-                private_mode: false,
-            },
-            actions::dispatcher::TriggerMode::OnTrigger,
-        ),
-        actions::dispatcher::GestureActionRule::new(
-            "Task View (Win+Tab)",
-            "Peace",
-            actions::dispatcher::HandFilter::Left,
-            actions::dispatcher::ActionType::TaskView,
-            actions::dispatcher::TriggerMode::OnTrigger,
-        ),
-        actions::dispatcher::GestureActionRule::new(
-            "Show Desktop (Win+D)",
-            "Peace",
-            actions::dispatcher::HandFilter::Right,
-            actions::dispatcher::ActionType::ShowDesktop,
-            actions::dispatcher::TriggerMode::OnTrigger,
-        ),
-        // Bimanual and Continuous Motion Actions
-        actions::dispatcher::GestureActionRule::new(
-            "Two-Hand Pinch to Zoom / Magnify Screen",
-            "BimanualPinchZoom",
-            actions::dispatcher::HandFilter::Both,
-            actions::dispatcher::ActionType::ContinuousZoom {
-                mode: actions::dispatcher::ZoomMode::Magnifier,
-            },
-            actions::dispatcher::TriggerMode::OnTrigger,
-        ),
-        actions::dispatcher::GestureActionRule::new(
-            "Two-Hand Open Palm (Show Desktop)",
-            "BothOpenPalm",
-            actions::dispatcher::HandFilter::Both,
-            actions::dispatcher::ActionType::ShowDesktop,
-            actions::dispatcher::TriggerMode::OnTrigger,
-        ),
-        actions::dispatcher::GestureActionRule::new(
-            "Left Fist + Right Point (Open Terminal)",
-            "LeftFistRightPoint",
-            actions::dispatcher::HandFilter::Both,
-            actions::dispatcher::ActionType::OpenTerminal,
-            actions::dispatcher::TriggerMode::OnTrigger,
-        ),
     ]
 }
 
@@ -433,7 +374,7 @@ pub struct AppConfig {
     pub astral_particle_density: f32,
     #[serde(default = "default_true")]
     pub close_to_tray: bool,
-    #[serde(default = "default_true")]
+    #[serde(default)]
     pub enable_double_clap_toggle: bool,
 }
 
@@ -479,7 +420,7 @@ impl Default for AppConfig {
             left_hand_color: [0, 220, 255],   // Cyan for left hand
             right_hand_color: [255, 120, 0],  // Orange for right hand
             gesture_match_threshold: 0.75,
-            enable_cursor_control: true,
+            enable_cursor_control: false,
             cursor_speed: 1.2,
             cursor_acceleration: 1.3,
             interaction_box_scale: 0.65,
@@ -503,7 +444,7 @@ impl Default for AppConfig {
             astral_constellations: true,
             astral_particle_density: 1.0,
             close_to_tray: true,
-            enable_double_clap_toggle: true,
+            enable_double_clap_toggle: false,
         }
     }
 }

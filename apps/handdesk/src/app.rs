@@ -82,7 +82,9 @@ impl HandDeskApp {
             studio: GestureStudioUi::new(),
             website_library: WebsiteLibraryUi::new(),
             tray,
-            is_paused: false,
+            // Start paused: gestures do nothing until the user enables
+            // them from the UI (or tray), so first launch cannot misfire.
+            is_paused: true,
             is_deep_sleep: false,
             last_auto_profile_check: Instant::now(),
             available_devices: Vec::new(),
@@ -317,7 +319,7 @@ impl eframe::App for HandDeskApp {
 
                     // Small Switch: Gestures Active / Paused
                     let pause_btn_text = if self.is_paused {
-                        egui::RichText::new("⏸ Paused (Clap 2x)")
+                        egui::RichText::new("⏸ Paused — click to enable gestures")
                             .color(Color32::from_rgb(255, 205, 80))
                             .strong()
                     } else {
@@ -331,7 +333,7 @@ impl eframe::App for HandDeskApp {
                                 .fill(if self.is_paused { Color32::from_rgb(60, 45, 20) } else { Color32::from_rgb(20, 50, 35) })
                                 .corner_radius(CornerRadius::same(6)),
                         )
-                        .on_hover_text("Small Switch: Double-clap in front of camera or click to toggle gesture control")
+                        .on_hover_text("Gesture control starts paused. Click to enable/disable.")
                         .clicked()
                     {
                         self.toggle_pause();

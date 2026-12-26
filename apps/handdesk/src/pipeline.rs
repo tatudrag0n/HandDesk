@@ -373,6 +373,8 @@ fn run_inference_loop(
     let mut last_template_count = gesture_engine.custom_templates().len();
 
     let mut action_dispatcher = ActionDispatcher::new(action_rules);
+    // App starts paused: no gesture actions until the user enables them.
+    action_dispatcher.set_gesture_control_enabled(false);
 
     let mut cursor_ctrl = CursorController::new(
         cursor_cfg.enabled,
@@ -395,7 +397,9 @@ fn run_inference_loop(
     );
 
     let mut cursor_cfg_enabled = cursor_cfg.enabled;
-    let mut is_gestures_paused = false;
+    cursor_ctrl.enabled = false;
+    // Start paused to match the app UI; SetGesturesPaused(false) enables.
+    let mut is_gestures_paused = true;
     let mut is_deep_sleep = false;
 
     let start_instant = Instant::now();
