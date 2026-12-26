@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "fix/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+      - name: Test
+        run: cargo test --workspace
+      - name: Build release
+        run: cargo build --release -p handdesk
+      - name: Package artifact
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item target/release/handdesk.exe dist/
+          Copy-Item -Recurse models dist/models
+          Copy-Item LICENSE-MIT, LICENSE-APACHE, NOTICE, README.md dist/
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: handdesk-windows-x64
+          path: dist/
+          if-no-files-found: error
