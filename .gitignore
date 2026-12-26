@@ -3,11 +3,10 @@
 **/*.rs.bk
 *.pdb
 
-# Compiled binaries and runtime DLLs (keep root HandDesk.exe & DirectML.dll for zero-setup launch)
+# Compiled binaries and runtime DLLs (never commit built artifacts;
+# CI builds them and uploads them as workflow artifacts)
 *.exe
 *.dll
-!HandDesk.exe
-!DirectML.dll
 
 # Logs and crash dumps
 *.log

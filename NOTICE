@@ -1,0 +1,21 @@
+HandDesk
+Copyright (c) 2026 divik-goswami and HandDesk contributors
+Copyright (c) 2026 tatudrag0n (fork modifications)
+
+This is a fork of https://github.com/divik-goswami/HandDesk, modified for
+safety and correctness (see README). The original project is dual-licensed
+under MIT OR Apache-2.0; this fork keeps the same terms. See LICENSE-MIT
+and LICENSE-APACHE.
+
+Third-party components:
+
+- models/palm_detection.onnx and models/hand_landmark.onnx are ONNX
+  conversions of Google MediaPipe hand-tracking models
+  (https://github.com/google-ai-edge/mediapipe), which are licensed under
+  the Apache License, Version 2.0. MediaPipe is a trademark of Google LLC;
+  this project is not affiliated with or endorsed by Google.
+
+- ONNX Runtime (via the `ort` crate) and DirectML are used at runtime on
+  Windows; both are distributed under their own licenses (MIT for ONNX
+  Runtime, Microsoft's terms for DirectML). No DirectML binary is bundled
+  in this repository.

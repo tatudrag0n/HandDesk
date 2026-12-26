@@ -2,14 +2,23 @@
 
 **HandDesk** is a native Windows 10/11 hand-tracking, gesture recognition, and desktop automation application built in **Rust**. It lets you control your cursor, trigger OS shortcuts, manage windows, control media, launch websites, and render real-time astral visual effects using only a standard webcam—with **no Python runtime** and **DirectML GPU acceleration**.
 
+> **Fork notice:** This is a fork of [divik-goswami/HandDesk](https://github.com/divik-goswami/HandDesk)
+> with safety and correctness fixes: gesture control starts **paused** (enable it from the UI),
+> dangerous actions (shutdown/restart/logout/hibernate/sleep, kill process, custom command)
+> require holding the gesture for **1.5 seconds**, URL launching no longer goes through
+> `cmd /C start`, fake/approximate actions were implemented properly or removed, bundled
+> binaries were removed, and license/attribution files were added. Performance figures from
+> the original README (e.g. "60+ FPS") were unverified and have been removed until measured
+> on real hardware.
+
 ---
 
 ## ✨ Key Features
 
-### 1. Real-Time 60+ FPS Hand Tracking & Smoothing
+### 1. Real-Time Hand Tracking & Smoothing
 - **Native Media Foundation Capture** (`camera`): Low-latency webcam streaming via `nokhwa` with live camera device & resolution/FPS selection.
 - **ONNX Runtime + DirectML** (`tracker`): Runs MediaPipe Palm Detection (`192x192`) and 21-point 3D Hand Landmark Regression (`224x224`) on your GPU via DirectML (with automatic CPU fallback).
-- **ROI Re-Tracking Optimization**: Predicts hand bounding boxes from the previous frame's 21 landmarks, bypassing palm detection when hands are actively tracked (~60% lower inference latency).
+- **ROI Re-Tracking Optimization**: Predicts hand bounding boxes from the previous frame's 21 landmarks, bypassing palm detection when hands are actively tracked.
 - **One Euro Filter Smoothing** (`filter`): Real-time 3D landmark & cursor smoothing with configurable `min_cutoff` and `beta` to eliminate jitter while keeping fast movements responsive.
 
 ### 2. Gesture Recognition Engine (`gestures`)
@@ -29,17 +38,17 @@
 
 ### 4. Gesture Mapping & Configuration Studio (`ui/studio.rs`)
 Click **➕ Add Gesture / Studio** to open the 6-step configuration wizard:
-1. **Action Selection**: Searchable library of **100+ actions** across **11 categories**:
+1. **Action Selection**: Searchable library of about **100 actions**:
    - **Mouse & Pointer**: Move cursor, Left/Right/Double/Middle click, drag & drop, vertical/horizontal scroll, zoom in/out, screen edge/center jumps.
    - **Keyboard & Shortcuts**: Arbitrary key combinations, sequential macros, modifiers, F1–F12, Copy/Paste/Undo/Redo, Task Manager, Terminal, Clipboard History, Virtual Keyboard.
-   - **Window Management**: Task View, Show Desktop, Minimize/Maximize/Restore/Close, Snap Left/Right/Top/Bottom, Move/Resize, Virtual Desktops, Always-on-Top.
-   - **Audio & Microphone**: Volume Up/Down, Mute/Unmute, Mic Mute, Switch Audio Devices, Push-to-Talk.
+   - **Window Management**: Task View, Show Desktop, Minimize/Maximize/Restore/Close, Snap Left/Right, Center, Move to Next/Prev Monitor, Virtual Desktops.
+   - **Audio & Microphone**: Volume Up/Down, Set Volume %, Mute/Unmute, Mic Mute (Win+Alt+K).
    - **Media Controls**: Play/Pause, Next/Previous Track, Seek Forward/Backward, Playback Speed, Fullscreen, Picture-in-Picture.
    - **Browser Controls**: New/Close/Reopen/Next/Previous Tab, Refresh, Address Bar, Bookmarks, History, Downloads, DevTools, Zoom.
    - **Website & Custom URL Launcher**: Launch saved websites in default/specific browser, new tab, new window, or private/incognito mode.
-   - **Display & Screen**: Brightness Up/Down, Night Light, Dark Mode, Screenshots (Full/Region/Window), Screen Recording.
-   - **System & Power**: Lock, Sleep, Hibernate, Shutdown/Restart (with confirmation), Settings, Wi-Fi/Bluetooth, Deep Sleep, Toggle Gesture Control.
-   - **Application Controls**: Open/Close/Focus applications, custom targets with arguments, profile switching.
+   - **Display & Screen**: Brightness Up/Down/Set (WMI, laptop panels), Screenshots (Full/Region/Window), Screen Recording, Magnifier zoom.
+   - **System & Power**: Lock, Sleep, Hibernate, Shutdown/Restart/Logout (dangerous: 1.5s gesture hold required), Settings, Quick Settings panel (Win+A), Deep Sleep, Toggle Gesture Control.
+   - **Application Controls**: Launch applications/targets (with arguments), close active app, kill process (dangerous: 1.5s hold).
    - **Developer Tools**: Open/Close Terminal, Run/Stop Code, Command Palette, Toggle Sidebar/Terminal.
 2. **Hand & Gesture Assignment**: Choose Left, Right, Any, or Both hands, static/dynamic/bimanual/custom gesture.
 3. **Behavior & Trigger Modes**: `OnTrigger`, `RepeatWhileHeld`, `OnRelease`, `DoubleActivation`, `ContinuousMotion`, hold duration, and cooldown.
@@ -61,8 +70,8 @@ Click **➕ Add Gesture / Studio** to open the 6-step configuration wizard:
 
 ### 8. System Tray, Small Switch & Absolute Switch (Game Mode)
 - **Close-to-Tray** (`tray.rs`): Clicking **✕** minimizes HandDesk to the Windows System Tray with a native context menu (`Open HandDesk`, `Pause / Resume`, `Deep Sleep`, `Exit`) while gestures keep running in the background.
-- **Small Switch (Double-Clap)**: Clap twice in front of the camera (or click `▶ Gestures Active` / `⏸ Paused`) to pause or resume all cursor movement and gesture actions with an audible Windows notification chime.
-- **Absolute Switch (Deep Sleep / Game Mode — 0% GPU)**: Powers down the physical webcam hardware (`NokhwaBackend::stop()`) and suspends the ONNX inference thread, dropping GPU and CPU usage to **0%** for gaming. Wake back up anytime from the UI or system tray menu.
+- **Starts Paused**: Gesture control and cursor control are off at launch; click the Paused button in the UI to enable. Optional double-clap toggle is off by default and can be enabled in Settings.
+- **Absolute Switch (Deep Sleep / Game Mode)**: Stops the webcam capture and suspends ONNX inference for gaming. Wake back up anytime from the UI or system tray menu.
 
 ---
 
@@ -128,13 +137,13 @@ Camera Thread (nokhwa)         Inference Thread (ort + DirectML)        UI Threa
 
 ```powershell
 # Clone the repository
-git clone https://github.com/divik-goswami/HandDesk.git
+git clone https://github.com/tatudrag0n/HandDesk.git
 cd HandDesk
 
 # Run all workspace unit & integration tests
 cargo test --workspace
 
-# Build and run in release mode (recommended for 60+ FPS)
+# Build and run in release mode
 cargo run --release -p handdesk
 ```
 
@@ -160,4 +169,8 @@ Pre-packaged in `models/`:
 
 ## 📄 License
 
-Dual-licensed under **MIT** or **Apache-2.0** (see `Cargo.toml`).
+Dual-licensed under **MIT** ([LICENSE-MIT](LICENSE-MIT)) or **Apache-2.0**
+([LICENSE-APACHE](LICENSE-APACHE)), at your option. Original copyright is held by
+divik-goswami and HandDesk contributors; fork modifications by tatudrag0n.
+The bundled ONNX models are conversions of Google MediaPipe models (Apache-2.0);
+see [NOTICE](NOTICE) for attribution.
