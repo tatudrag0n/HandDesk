@@ -199,12 +199,36 @@ pub fn send_mouse_zoom(delta: i32) {
 }
 
 /// Open an arbitrary application, path, or URL asynchronously.
+///
+/// Uses ShellExecuteW directly so the target is passed as a single
+/// argument to the shell. The previous `cmd /C start "" <target>`
+/// implementation let characters such as `&` in a URL or path be
+/// interpreted as extra shell commands.
 pub fn open_target(target: &str) -> std::io::Result<()> {
     #[cfg(windows)]
     {
-        std::process::Command::new("cmd")
-            .args(["/C", "start", "", target])
-            .spawn()?;
+        use windows::core::PCWSTR;
+        use windows::Win32::UI::Shell::ShellExecuteW;
+        use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+
+        let wide: Vec<u16> = target.encode_utf16().chain(std::iter::once(0)).collect();
+        let result = unsafe {
+            ShellExecuteW(
+                None,
+                PCWSTR::null(),
+                PCWSTR(wide.as_ptr()),
+                PCWSTR::null(),
+                PCWSTR::null(),
+                SW_SHOWNORMAL,
+            )
+        };
+        // ShellExecuteW returns a value > 32 on success.
+        if result.0 as isize <= 32 {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::Other,
+                format!("ShellExecuteW failed for target (code {})", result.0 as isize),
+            ));
+        }
     }
     #[cfg(not(windows))]
     {

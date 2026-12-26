@@ -271,3 +271,41 @@ fn test_double_clap_and_pause_resume() {
     let _ev3 = dispatcher.update(&hf, &gestures, Some(&clap_state), 2.0);
     assert!(dispatcher.is_gesture_control_enabled(), "Second double clap should resume gesture control");
 }
+
+#[test]
+fn test_dangerous_actions_classified() {
+    assert!(ActionType::SystemShutdown.is_dangerous());
+    assert!(ActionType::SystemRestart.is_dangerous());
+    assert!(ActionType::SystemLogout.is_dangerous());
+    assert!(ActionType::SystemHibernate.is_dangerous());
+    assert!(ActionType::SystemSleep.is_dangerous());
+    assert!(ActionType::KillProcess("notepad.exe".into()).is_dangerous());
+    assert!(ActionType::CustomCommand("echo hi".into()).is_dangerous());
+    assert!(!ActionType::MediaPlayPause.is_dangerous());
+    assert!(!ActionType::LockScreen.is_dangerous());
+}
+
+#[test]
+fn test_dangerous_action_requires_long_hold() {
+    let rules = vec![GestureActionRule::new(
+        "ShutdownRule",
+        "Fist",
+        HandFilter::Any,
+        ActionType::SystemShutdown,
+        TriggerMode::OnTrigger,
+    )];
+    let mut dispatcher = ActionDispatcher::new(rules);
+    let hf = HandFrame {
+        hands: vec![dummy_hand(Handedness::Right)],
+        sequence: 1,
+    };
+    let gestures = vec![Some(dummy_gesture(BuiltinGesture::Fist, 5))];
+
+    // Brief hold: must not fire.
+    assert_eq!(dispatcher.update(&hf, &gestures, None, 0.0).len(), 0);
+    assert_eq!(dispatcher.update(&hf, &gestures, None, 0.5).len(), 0);
+    assert_eq!(dispatcher.update(&hf, &gestures, None, 1.4).len(), 0);
+    // Held past the 1.5s gate: fires once.
+    assert_eq!(dispatcher.update(&hf, &gestures, None, 1.6).len(), 1);
+    assert_eq!(dispatcher.update(&hf, &gestures, None, 2.0).len(), 0);
+}

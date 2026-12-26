@@ -305,7 +305,27 @@ impl Default for ActionType {
     }
 }
 
+/// Minimum continuous hold before a dangerous action may fire, regardless
+/// of the rule's own hold setting. Prevents a momentary misrecognition
+/// from shutting the PC down or running a shell command.
+pub const DANGEROUS_HOLD_MS: u64 = 1500;
+
 impl ActionType {
+    /// Actions that must never fire from a brief or accidental gesture:
+    /// power/session changes, force-killing a process, arbitrary commands.
+    pub fn is_dangerous(&self) -> bool {
+        matches!(
+            self,
+            Self::SystemSleep
+                | Self::SystemHibernate
+                | Self::SystemShutdown
+                | Self::SystemRestart
+                | Self::SystemLogout
+                | Self::KillProcess(_)
+                | Self::CustomCommand(_)
+        )
+    }
+
     pub fn display_name(&self) -> String {
         match self {
             Self::None => "No Action".into(),
@@ -762,7 +782,11 @@ impl ActionDispatcher {
                                             },
                                             ActionType::MouseZoomIn => send_mouse_zoom(120),
                                             ActionType::ScreenMagnifierZoomIn => send_magnifier_zoom_in(),
-                                            _ => execute_action(&rule.action),
+                                            _ => {
+                                                if !rule.action.is_dangerous() {
+                                                    execute_action(&rule.action);
+                                                }
+                                            }
                                         }
                                         newly_dispatched.push(DispatchedEvent {
                                             rule_id: rule.id.clone(),
@@ -783,7 +807,11 @@ impl ActionDispatcher {
                                             },
                                             ActionType::MouseZoomOut => send_mouse_zoom(-120),
                                             ActionType::ScreenMagnifierZoomOut => send_magnifier_zoom_out(),
-                                            _ => execute_action(&rule.action),
+                                            _ => {
+                                                if !rule.action.is_dangerous() {
+                                                    execute_action(&rule.action);
+                                                }
+                                            }
                                         }
                                         newly_dispatched.push(DispatchedEvent {
                                             rule_id: rule.id.clone(),
@@ -896,7 +924,10 @@ impl ActionDispatcher {
                                 }
                             }
                             _ => {
-                                if y_ticks > 0 || x_ticks > 0 {
+                                // Dangerous actions require the discrete
+                                // hold gate below; never fire them from
+                                // continuous motion.
+                                if (y_ticks > 0 || x_ticks > 0) && !rule.action.is_dangerous() {
                                     trigger_and_feedback(rule);
                                 }
                             }
@@ -942,7 +973,12 @@ impl ActionDispatcher {
                 0
             };
 
-            let hold_satisfied = held_time_ms >= rule.hold_duration_ms && gesture_hold_frames >= 2;
+            let required_hold_ms = if rule.action.is_dangerous() {
+                rule.hold_duration_ms.max(DANGEROUS_HOLD_MS)
+            } else {
+                rule.hold_duration_ms
+            };
+            let hold_satisfied = held_time_ms >= required_hold_ms && gesture_hold_frames >= 2;
 
             // Cooldown check
             let cooldown_sec = (rule.cooldown_ms as f32) / 1000.0;
@@ -976,7 +1012,10 @@ impl ActionDispatcher {
                     }
                 }
                 TriggerMode::RepeatWhileHeld { interval_ms } => {
-                    if is_active && hold_satisfied {
+                    if is_active && hold_satisfied && !(rule.action.is_dangerous() && state_entry.fired_for_current_hold) {
+                        if rule.action.is_dangerous() {
+                            state_entry.fired_for_current_hold = true;
+                        }
                         let interval_sec = (interval_ms as f32) / 1000.0;
                         let should_fire = match state_entry.last_dispatched_sec {
                             None => true,
@@ -1001,6 +1040,7 @@ impl ActionDispatcher {
                         }
                     } else if !is_active {
                         state_entry.last_dispatched_sec = None;
+                        state_entry.fired_for_current_hold = false;
                     }
                 }
                 TriggerMode::OnRelease => {
@@ -1476,9 +1516,16 @@ pub fn execute_action(action: &ActionType) {
 
         // O. Webhook
         ActionType::Webhook { url, method } => {
-            let method = if method.is_empty() { "GET" } else { method.as_str() };
+            let method = match method.to_ascii_uppercase().as_str() {
+                "POST" => "POST",
+                "PUT" => "PUT",
+                "PATCH" => "PATCH",
+                "DELETE" => "DELETE",
+                _ => "GET",
+            };
+            // `--` stops a URL starting with `-` being parsed as a curl option.
             let _ = std::process::Command::new("curl")
-                .args(["-s", "-X", method, url])
+                .args(["-s", "-X", method, "--", url.as_str()])
                 .spawn();
         }
 
