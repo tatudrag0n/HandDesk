@@ -281,13 +281,19 @@ impl GestureStudioUi {
             ActionType::VolumeSetPercent(_) => {
                 ActionType::VolumeSetPercent(self.volume_pct)
             }
-            ActionType::LaunchTarget(_) => {
-                let target = if self.app_args.trim().is_empty() {
-                    self.app_path.trim().to_string()
+            ActionType::LaunchTarget(_) | ActionType::LaunchTargetWithArgs { .. } => {
+                if self.app_args.trim().is_empty() {
+                    ActionType::LaunchTarget(self.app_path.trim().to_string())
                 } else {
-                    format!("{} {}", self.app_path.trim(), self.app_args.trim())
-                };
-                ActionType::LaunchTarget(target)
+                    ActionType::LaunchTargetWithArgs {
+                        target: self.app_path.trim().to_string(),
+                        args: self
+                            .app_args
+                            .split_whitespace()
+                            .map(|s| s.to_string())
+                            .collect(),
+                    }
+                }
             }
             ActionType::CustomCommand(_) => {
                 ActionType::CustomCommand(self.command_input.trim().to_string())

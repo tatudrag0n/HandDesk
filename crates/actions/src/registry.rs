@@ -1071,7 +1071,7 @@ pub fn all_action_entries() -> Vec<ActionEntry> {
             icon: "📶",
             platform: "Windows 10/11",
             status: "Supported",
-            default_action: ActionType::ToggleWiFi,
+            default_action: ActionType::OpenQuickSettings,
             has_parameters: false,
         },
         ActionEntry {

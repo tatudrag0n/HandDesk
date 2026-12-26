@@ -168,8 +168,6 @@ pub enum ActionType {
     WindowToggleFullscreen, // F11
     WindowSnapLeft,     // Win+Left
     WindowSnapRight,    // Win+Right
-    WindowSnapTop,      // Win+Up
-    WindowSnapBottom,   // Win+Down
     WindowCenter,
     WindowMoveToNextMonitor, // Win+Shift+Right
     WindowMoveToPrevMonitor, // Win+Shift+Left
@@ -232,7 +230,6 @@ pub enum ActionType {
     BrightnessUp,
     BrightnessDown,
     BrightnessSet(u32),
-    ToggleNightLight,
     ScreenMagnifierZoomIn,
     ScreenMagnifierZoomOut,
     ScreenMagnifierClose,
@@ -253,8 +250,7 @@ pub enum ActionType {
     SystemRestart,
     SystemLogout,
     OpenSettings,
-    ToggleWiFi,
-    ToggleBluetooth,
+    OpenQuickSettings, // Win+A: opens Quick Settings (Wi-Fi/Bluetooth panel)
     DeepSleep,            // 0% GPU / Game Mode: shuts down camera & vision inference
     ToggleGestureControl, // Small switch: toggle pause/resume gesture control
 
@@ -277,7 +273,6 @@ pub enum ActionType {
     CreativeBrushSizeInc,
     CreativeBrushSizeDec,
     CreativeZoomCanvas,
-    CreativePanCanvas,
     CreativeCutClip,
     CreativeSplitClip,
 
@@ -400,8 +395,6 @@ impl ActionType {
             Self::WindowToggleFullscreen => "Window: Fullscreen (F11)".into(),
             Self::WindowSnapLeft => "Window: Snap Left (Win + Left)".into(),
             Self::WindowSnapRight => "Window: Snap Right (Win + Right)".into(),
-            Self::WindowSnapTop => "Window: Snap Top (Win + Up)".into(),
-            Self::WindowSnapBottom => "Window: Snap Bottom (Win + Down)".into(),
             Self::WindowCenter => "Window: Center Window".into(),
             Self::WindowMoveToNextMonitor => "Window: Move Next Monitor (Win+Shift+Right)".into(),
             Self::WindowMoveToPrevMonitor => "Window: Move Prev Monitor (Win+Shift+Left)".into(),
@@ -462,7 +455,6 @@ impl ActionType {
             Self::BrightnessUp => "Display: Brightness Up".into(),
             Self::BrightnessDown => "Display: Brightness Down".into(),
             Self::BrightnessSet(pct) => format!("Display: Set Brightness to {}%", pct),
-            Self::ToggleNightLight => "Display: Toggle Quick Settings (Win + A)".into(),
             Self::ScreenMagnifierZoomIn => "Screen Magnifier: Zoom In (Win + Plus)".into(),
             Self::ScreenMagnifierZoomOut => "Screen Magnifier: Zoom Out (Win + Minus)".into(),
             Self::ScreenMagnifierClose => "Screen Magnifier: Exit (Win + Esc)".into(),
@@ -487,8 +479,7 @@ impl ActionType {
             Self::SystemRestart => "System: Restart PC (30s timer)".into(),
             Self::SystemLogout => "System: Log Out User".into(),
             Self::OpenSettings => "System: Windows Settings (Win + I)".into(),
-            Self::ToggleWiFi => "System: Toggle Wi-Fi / Action Center".into(),
-            Self::ToggleBluetooth => "System: Toggle Bluetooth / Action Center".into(),
+            Self::OpenQuickSettings => "System: Open Quick Settings (Win + A)".into(),
             Self::DeepSleep => "System: Deep Sleep (0% GPU / Game Mode)".into(),
             Self::ToggleGestureControl => "Control: Toggle Gesture Pause / Resume".into(),
 
@@ -511,7 +502,6 @@ impl ActionType {
             Self::CreativeBrushSizeInc => "Creative: Increase Brush Size (])".into(),
             Self::CreativeBrushSizeDec => "Creative: Decrease Brush Size ([)".into(),
             Self::CreativeZoomCanvas => "Creative: Zoom Canvas (Z)".into(),
-            Self::CreativePanCanvas => "Creative: Pan Canvas (Space)".into(),
             Self::CreativeCutClip => "Creative: Cut Clip (Ctrl + K)".into(),
             Self::CreativeSplitClip => "Creative: Split Clip (S)".into(),
 
@@ -901,26 +891,33 @@ impl ActionDispatcher {
                     let (y_ticks, x_ticks) = self.single_motion_trackers[slot].update(hand_frame.hands.get(h_idx), is_active);
 
                     if y_ticks != 0 || x_ticks != 0 {
+                        // Apply tick magnitude (capped per frame), not
+                        // just direction, so faster hand motion moves more.
+                        let repeat = |action: &ActionType, ticks: i32| {
+                            for _ in 0..ticks.unsigned_abs().min(10) {
+                                execute_action(action);
+                            }
+                        };
                         match &rule.action {
                             ActionType::ContinuousVolume => {
                                 if y_ticks > 0 {
-                                    execute_action(&ActionType::VolumeUp);
+                                    repeat(&ActionType::VolumeUp, y_ticks);
                                 } else if y_ticks < 0 {
-                                    execute_action(&ActionType::VolumeDown);
+                                    repeat(&ActionType::VolumeDown, y_ticks);
                                 }
                             }
                             ActionType::ContinuousScroll => {
                                 if y_ticks > 0 {
-                                    execute_action(&ActionType::MouseScrollUp);
+                                    repeat(&ActionType::MouseScrollUp, y_ticks);
                                 } else if y_ticks < 0 {
-                                    execute_action(&ActionType::MouseScrollDown);
+                                    repeat(&ActionType::MouseScrollDown, y_ticks);
                                 }
                             }
                             ActionType::ContinuousScrub => {
                                 if x_ticks > 0 {
-                                    execute_action(&ActionType::MediaSeekForward);
+                                    repeat(&ActionType::MediaSeekForward, x_ticks);
                                 } else if x_ticks < 0 {
-                                    execute_action(&ActionType::MediaSeekBackward);
+                                    repeat(&ActionType::MediaSeekBackward, x_ticks);
                                 }
                             }
                             _ => {
@@ -1234,6 +1231,33 @@ pub fn parse_key_str(name: &str) -> Option<VIRTUAL_KEY> {
     }
 }
 
+/// Set laptop panel brightness via WMI (first monitor). No-op where the
+/// WMI brightness classes are unavailable (most desktop monitors).
+#[cfg(windows)]
+fn set_brightness(pct: u32) {
+    let script = format!(
+        "(Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightnessMethods | Select-Object -First 1).WmiSetBrightness(1, {})",
+        pct.min(100)
+    );
+    let _ = std::process::Command::new("powershell")
+        .args(["-NoProfile", "-Command", &script])
+        .spawn();
+}
+
+/// Adjust brightness relative to the current WMI-reported value.
+#[cfg(windows)]
+fn adjust_brightness(delta: i32) {
+    let script = format!(
+        "$b = (Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightness | Select-Object -First 1).CurrentBrightness; \
+         $n = [Math]::Min(100, [Math]::Max(0, $b + ({}))); \
+         (Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightnessMethods | Select-Object -First 1).WmiSetBrightness(1, $n)",
+        delta
+    );
+    let _ = std::process::Command::new("powershell")
+        .args(["-NoProfile", "-Command", &script])
+        .spawn();
+}
+
 /// Execute native action on Windows.
 pub fn execute_action(action: &ActionType) {
     #[cfg(windows)]
@@ -1357,11 +1381,7 @@ pub fn execute_action(action: &ActionType) {
         ActionType::WindowToggleFullscreen => send_key_click(VK_F11),
         ActionType::WindowSnapLeft => send_key_combo(&[VK_LWIN, VK_LEFT]),
         ActionType::WindowSnapRight => send_key_combo(&[VK_LWIN, VK_RIGHT]),
-        ActionType::WindowSnapTop => send_key_combo(&[VK_LWIN, VK_UP]),
-        ActionType::WindowSnapBottom => send_key_combo(&[VK_LWIN, VK_DOWN]),
-        ActionType::WindowCenter => {
-            send_key_combo(&[VK_LWIN, VK_UP]);
-        }
+        ActionType::WindowCenter => center_foreground_window(),
         ActionType::WindowMoveToNextMonitor => send_key_combo(&[VK_LWIN, VK_SHIFT, VK_RIGHT]),
         ActionType::WindowMoveToPrevMonitor => send_key_combo(&[VK_LWIN, VK_SHIFT, VK_LEFT]),
         ActionType::DesktopNew => send_key_combo(&[VK_CONTROL, VK_LWIN, VIRTUAL_KEY(b'D' as u16)]),
@@ -1373,10 +1393,7 @@ pub fn execute_action(action: &ActionType) {
         ActionType::VolumeUp => send_key_click(VK_VOLUME_UP),
         ActionType::VolumeDown => send_key_click(VK_VOLUME_DOWN),
         ActionType::VolumeMute => send_key_click(VK_VOLUME_MUTE),
-        ActionType::VolumeSetPercent(_) => {
-            // Mute toggle or approximate volume
-            send_key_click(VK_VOLUME_UP);
-        }
+        ActionType::VolumeSetPercent(pct) => set_master_volume_percent(*pct),
         ActionType::MicMuteToggle => send_key_combo(&[VK_LWIN, VK_MENU, VIRTUAL_KEY(b'K' as u16)]),
         ActionType::PushToTalk => send_key_combo(&[VK_MENU, VIRTUAL_KEY(b'A' as u16)]),
         ActionType::StartAudioRecording => send_key_combo(&[VK_LWIN, VK_MENU, VIRTUAL_KEY(b'R' as u16)]),
@@ -1420,21 +1437,9 @@ pub fn execute_action(action: &ActionType) {
         }
 
         // H. Display
-        ActionType::BrightnessUp => {
-            let script = "(Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightnessMethods).WmiSetBrightness(1, 90)";
-            let _ = std::process::Command::new("powershell").args(["-NoProfile", "-Command", script]).spawn();
-        }
-        ActionType::BrightnessDown => {
-            let script = "(Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightnessMethods).WmiSetBrightness(1, 40)";
-            let _ = std::process::Command::new("powershell").args(["-NoProfile", "-Command", script]).spawn();
-        }
-        ActionType::BrightnessSet(pct) => {
-            let script = format!("(Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightnessMethods).WmiSetBrightness(1, {})", pct);
-            let _ = std::process::Command::new("powershell").args(["-NoProfile", "-Command", &script]).spawn();
-        }
-        ActionType::ToggleNightLight => {
-            send_key_combo(&[VK_LWIN, VIRTUAL_KEY(b'A' as u16)]);
-        }
+        ActionType::BrightnessUp => adjust_brightness(10),
+        ActionType::BrightnessDown => adjust_brightness(-10),
+        ActionType::BrightnessSet(pct) => set_brightness((*pct).min(100)),
         ActionType::Screenshot => send_key_combo(&[VK_LWIN, VK_SHIFT, VIRTUAL_KEY(b'S' as u16)]),
         ActionType::ScreenshotFull => send_key_click(VK_SNAPSHOT),
         ActionType::ScreenshotWindow => send_key_combo(&[VK_MENU, VK_SNAPSHOT]),
@@ -1472,8 +1477,7 @@ pub fn execute_action(action: &ActionType) {
             let _ = std::process::Command::new("shutdown").args(["/l"]).spawn();
         }
         ActionType::OpenSettings => send_key_combo(&[VK_LWIN, VIRTUAL_KEY(b'I' as u16)]),
-        ActionType::ToggleWiFi => send_key_combo(&[VK_LWIN, VIRTUAL_KEY(b'A' as u16)]),
-        ActionType::ToggleBluetooth => send_key_combo(&[VK_LWIN, VIRTUAL_KEY(b'A' as u16)]),
+        ActionType::OpenQuickSettings => send_key_combo(&[VK_LWIN, VIRTUAL_KEY(b'A' as u16)]),
         ActionType::DeepSleep => {}
         ActionType::ToggleGestureControl => {}
 
@@ -1502,7 +1506,6 @@ pub fn execute_action(action: &ActionType) {
         ActionType::CreativeBrushSizeInc => send_key_click(VIRTUAL_KEY(0xDD)),
         ActionType::CreativeBrushSizeDec => send_key_click(VIRTUAL_KEY(0xDB)),
         ActionType::CreativeZoomCanvas => send_key_click(VIRTUAL_KEY(b'Z' as u16)),
-        ActionType::CreativePanCanvas => send_key_combo(&[VK_SPACE]),
         ActionType::CreativeCutClip => send_key_combo(&[VK_CONTROL, VIRTUAL_KEY(b'K' as u16)]),
         ActionType::CreativeSplitClip => send_key_click(VIRTUAL_KEY(b'S' as u16)),
 
