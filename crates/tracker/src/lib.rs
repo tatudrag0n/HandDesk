@@ -42,3 +42,31 @@ pub enum TrackerError {
     #[error("Inference failure: {0}")]
     InferenceFailed(String),
 }
+
+/// Build an ONNX session for a model file. On Windows, tries the
+/// DirectML execution provider first and falls back to CPU; elsewhere
+/// (tests/CI) uses CPU directly, since DirectML is Windows-only.
+pub fn build_session(path: &std::path::Path, label: &str) -> Result<ort::session::Session, TrackerError> {
+    let env = get_or_init_ort_env()?;
+    #[cfg(windows)]
+    {
+        match ort::session::Session::builder(&env)
+            .map_err(|e| TrackerError::OrtError(e.to_string()))?
+            .with_execution_providers([ort::ep::DirectML::default().build()])
+            .map_err(|e| TrackerError::OrtError(e.to_string()))?
+            .commit_from_file(path)
+        {
+            Ok(session) => {
+                tracing::info!("{label} loaded with DirectML hardware acceleration");
+                return Ok(session);
+            }
+            Err(e) => {
+                tracing::warn!("DirectML failed ({e}), loading {label} with CPU provider");
+            }
+        }
+    }
+    ort::session::Session::builder(&env)
+        .map_err(|e| TrackerError::OrtError(e.to_string()))?
+        .commit_from_file(path)
+        .map_err(|e| TrackerError::OrtError(e.to_string()))
+}

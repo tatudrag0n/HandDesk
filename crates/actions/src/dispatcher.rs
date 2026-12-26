@@ -8,6 +8,19 @@ use serde::{Deserialize, Serialize};
 
 #[cfg(windows)]
 use crate::windows::send_input::*;
+
+// Non-Windows stubs so the dispatcher logic (and its tests) builds and
+// runs on Linux/macOS; actual input injection is Windows-only.
+#[cfg(not(windows))]
+fn send_magnifier_zoom_in() {}
+#[cfg(not(windows))]
+fn send_magnifier_zoom_out() {}
+#[cfg(not(windows))]
+fn send_mouse_zoom(_delta: i32) {}
+#[cfg(not(windows))]
+fn open_target(_target: &str) -> std::io::Result<()> {
+    Ok(())
+}
 #[cfg(windows)]
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 

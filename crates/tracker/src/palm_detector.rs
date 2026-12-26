@@ -36,27 +36,7 @@ impl PalmDetector {
 
         info!("Loading Palm Detection ONNX model from {}", path.display());
 
-        let env = crate::get_or_init_ort_env()?;
-
-        // Attempt DirectML execution provider first, fallback to CPU
-        let session = match Session::builder(&env)
-            .map_err(|e| TrackerError::OrtError(e.to_string()))?
-            .with_execution_providers([ort::ep::DirectML::default().build()])
-            .map_err(|e| TrackerError::OrtError(e.to_string()))?
-            .commit_from_file(path)
-        {
-            Ok(s) => {
-                info!("Palm Detector loaded with DirectML hardware acceleration");
-                s
-            }
-            Err(e) => {
-                warn!("DirectML failed ({e}), loading Palm Detector with CPU provider");
-                Session::builder(&env)
-                    .map_err(|e| TrackerError::OrtError(e.to_string()))?
-                    .commit_from_file(path)
-                    .map_err(|e| TrackerError::OrtError(e.to_string()))?
-            }
-        };
+        let session = crate::build_session(path, "Palm Detector")?;
 
         let anchors = generate_anchors();
         let input_buffer = vec![0.0f32; 192 * 192 * 3];
