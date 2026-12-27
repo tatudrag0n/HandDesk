@@ -140,7 +140,7 @@ impl PipelineHandle {
                     running_capture,
                 );
             })
-            .expect("Failed to spawn camera capture thread");
+            .expect("カメラキャプチャスレッドの起動に失敗しました");
 
         // Spawn Inference & Tracking Thread
         let running_inference = running.clone();
@@ -163,7 +163,7 @@ impl PipelineHandle {
                     running_inference,
                 );
             })
-            .expect("Failed to spawn inference thread");
+            .expect("推論スレッドの起動に失敗しました");
 
         Self {
             payload_rx,

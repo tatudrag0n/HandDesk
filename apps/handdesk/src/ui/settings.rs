@@ -68,7 +68,7 @@ impl SettingsPanel {
     ) -> bool {
         let mut config_changed = false;
 
-        ui.heading("Settings & Controls");
+        ui.heading("設定とコントロール");
         ui.add_space(4.0);
 
         // Tab Selector Bar
@@ -92,16 +92,16 @@ impl SettingsPanel {
                 .clicked()
             };
 
-            if tab_btn(ui, "🖐 Gestures", self.active_tab == SettingsTab::GesturesAndFunctions) {
+            if tab_btn(ui, "🖐 ジェスチャー", self.active_tab == SettingsTab::GesturesAndFunctions) {
                 self.active_tab = SettingsTab::GesturesAndFunctions;
             }
-            if tab_btn(ui, "⚡ Actions", self.active_tab == SettingsTab::ActionBindings) {
+            if tab_btn(ui, "⚡ アクション", self.active_tab == SettingsTab::ActionBindings) {
                 self.active_tab = SettingsTab::ActionBindings;
             }
-            if tab_btn(ui, "🖱 Cursor", self.active_tab == SettingsTab::MouseAndCursor) {
+            if tab_btn(ui, "🖱 カーソル", self.active_tab == SettingsTab::MouseAndCursor) {
                 self.active_tab = SettingsTab::MouseAndCursor;
             }
-            if tab_btn(ui, "⚙ Camera", self.active_tab == SettingsTab::CameraAndDisplay) {
+            if tab_btn(ui, "⚙ カメラ", self.active_tab == SettingsTab::CameraAndDisplay) {
                 self.active_tab = SettingsTab::CameraAndDisplay;
             }
         });
@@ -187,15 +187,15 @@ impl SettingsPanel {
             .corner_radius(CornerRadius::same(6))
             .inner_margin(Margin::same(10))
             .show(ui, |ui| {
-                ui.label(egui::RichText::new("Live Detected Gesture").strong().color(Color32::from_rgb(200, 220, 255)));
+                ui.label(egui::RichText::new("検出中のジェスチャー").strong().color(Color32::from_rgb(200, 220, 255)));
                 let mut found_gesture = false;
                 for (idx, g_opt) in detected_gestures.iter().enumerate() {
                     if let Some(g) = g_opt {
                         found_gesture = true;
-                        let hand_label = if idx == 0 { "Hand 1" } else { "Hand 2" };
+                        let hand_label = if idx == 0 { "手1" } else { "手2" };
                         ui.label(
                             egui::RichText::new(format!(
-                                "● {}: {} ({:.0}% match, held {}f)",
+                                "● {}: {}（一致率{:.0}%、{}フレーム保持）",
                                 hand_label,
                                 g.id.display_name(),
                                 g.confidence * 100.0,
@@ -209,7 +209,7 @@ impl SettingsPanel {
                 }
                 if !found_gesture {
                     ui.label(
-                        egui::RichText::new("Hold a gesture in front of the camera...")
+                        egui::RichText::new("カメラの前でジェスチャーをかざしてください…")
                             .color(Color32::from_gray(140))
                             .italics()
                             .small(),
@@ -220,8 +220,8 @@ impl SettingsPanel {
         ui.add_space(8.0);
 
         // Section 1: Function Assignment
-        ui.label(egui::RichText::new("Gesture Function Assignments").strong());
-        ui.label(egui::RichText::new("Select which gesture activates each desktop action:").small().color(Color32::from_gray(150)));
+        ui.label(egui::RichText::new("ジェスチャー機能の割り当て").strong());
+        ui.label(egui::RichText::new("各デスクトップアクションを起動するジェスチャーを選択:").small().color(Color32::from_gray(150)));
         ui.add_space(4.0);
 
         // Helper closure to render a gesture binding row
@@ -248,7 +248,7 @@ impl SettingsPanel {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if is_currently_active {
                         ui.label(
-                            egui::RichText::new("● ACTIVE")
+                            egui::RichText::new("● 動作中")
                                 .color(Color32::from_rgb(80, 255, 120))
                                 .small()
                                 .strong(),
@@ -256,10 +256,10 @@ impl SettingsPanel {
                     }
 
                     egui::ComboBox::from_id_salt(format!("combo_{}", slot_name))
-                        .selected_text(current_val.as_str())
+                        .selected_text(gestures::gesture_id_display_name(current_val))
                         .show_ui(ui, |ui| {
                             for opt in all_opts {
-                                if ui.selectable_label(*current_val == *opt, opt).clicked() {
+                                if ui.selectable_label(*current_val == *opt, gestures::gesture_id_display_name(opt)).clicked() {
                                     *current_val = opt.clone();
                                     row_changed = true;
                                 }
@@ -271,20 +271,20 @@ impl SettingsPanel {
             row_changed
         };
 
-        changed |= render_binding_row(ui, "Cursor Mode (Clutch):", &mut config.bindings.cursor_clutch, &all_gesture_names, detected_gestures);
-        changed |= render_binding_row(ui, "Primary Click / Drag:", &mut config.bindings.primary_click, &all_gesture_names, detected_gestures);
-        changed |= render_binding_row(ui, "Secondary (Right) Click:", &mut config.bindings.secondary_click, &all_gesture_names, detected_gestures);
-        changed |= render_binding_row(ui, "Middle Click:", &mut config.middle_click_gesture, &all_gesture_names, detected_gestures);
-        changed |= render_binding_row(ui, "Action Slot 1 (Media):", &mut config.bindings.action_slot_1, &all_gesture_names, detected_gestures);
-        changed |= render_binding_row(ui, "Action Slot 2 (Volume):", &mut config.bindings.action_slot_2, &all_gesture_names, detected_gestures);
+        changed |= render_binding_row(ui, "カーソルモード（クラッチ）:", &mut config.bindings.cursor_clutch, &all_gesture_names, detected_gestures);
+        changed |= render_binding_row(ui, "主クリック / ドラッグ:", &mut config.bindings.primary_click, &all_gesture_names, detected_gestures);
+        changed |= render_binding_row(ui, "副クリック（右クリック）:", &mut config.bindings.secondary_click, &all_gesture_names, detected_gestures);
+        changed |= render_binding_row(ui, "中クリック:", &mut config.middle_click_gesture, &all_gesture_names, detected_gestures);
+        changed |= render_binding_row(ui, "アクションスロット1（メディア）:", &mut config.bindings.action_slot_1, &all_gesture_names, detected_gestures);
+        changed |= render_binding_row(ui, "アクションスロット2（音量）:", &mut config.bindings.action_slot_2, &all_gesture_names, detected_gestures);
 
         ui.add_space(10.0);
         ui.separator();
 
         // Section 2: Interactive Gesture Recording Studio
-        ui.label(egui::RichText::new("Gesture Recording Studio").strong());
+        ui.label(egui::RichText::new("ジェスチャー録画スタジオ").strong());
         ui.label(
-            egui::RichText::new("Hold any unique hand pose in frame and record it:")
+            egui::RichText::new("独自の手のポーズを画面内に保持して録画:")
                 .color(Color32::from_gray(150))
                 .small(),
         );
@@ -299,7 +299,7 @@ impl SettingsPanel {
                 .inner_margin(Margin::same(10))
                 .show(ui, |ui| {
                     ui.label(
-                        egui::RichText::new("● Recording gesture... Hold steady!")
+                        egui::RichText::new("● ジェスチャーを録画中…そのまま保持してください")
                             .color(Color32::from_rgb(255, 120, 120))
                             .strong(),
                     );
@@ -317,20 +317,20 @@ impl SettingsPanel {
                     ui.painter().rect_filled(progress_rect, 2.0, Color32::from_rgb(255, 80, 80));
                     ui.add_space(14.0);
 
-                    if ui.button("✕ Cancel Recording").clicked() {
+                    if ui.button("✕ 録画をキャンセル").clicked() {
                         let _ = tracker_control_tx.send(TrackerControl::CancelRecording);
                     }
                 });
         } else {
             ui.horizontal(|ui| {
-                ui.label("Name:");
-                ui.add(egui::TextEdit::singleline(&mut self.record_name).hint_text("e.g. RockOn, OK"));
+                ui.label("名前:");
+                ui.add(egui::TextEdit::singleline(&mut self.record_name).hint_text("例: RockOn、OK"));
             });
 
             ui.add_space(4.0);
             if ui
                 .add(
-                    egui::Button::new("🔴 Record Hand Pose (1.5s)")
+                    egui::Button::new("🔴 手のポーズを録画（1.5秒）")
                         .fill(Color32::from_rgb(180, 40, 40))
                         .corner_radius(CornerRadius::same(6)),
                 )
@@ -350,9 +350,9 @@ impl SettingsPanel {
         ui.separator();
 
         // Gesture Recognition Sensitivity Slider
-        ui.label(egui::RichText::new("Gesture Sensitivity & Tuning").strong());
+        ui.label(egui::RichText::new("ジェスチャー感度と調整").strong());
         ui.label(
-            egui::RichText::new("Custom gesture match threshold (lower = easier to trigger):")
+            egui::RichText::new("カスタムジェスチャーの一致しきい値（低いほど発動しやすい）:")
                 .color(Color32::from_gray(150))
                 .small(),
         );
@@ -363,11 +363,11 @@ impl SettingsPanel {
                     .custom_formatter(|val, _| {
                         let pct = (val * 100.0).round() as i32;
                         if val < 0.70 {
-                            format!("{pct}% (Lenient)")
+                            format!("{pct}%（緩い）")
                         } else if val <= 0.80 {
-                            format!("{pct}% (Balanced)")
+                            format!("{pct}%（バランス）")
                         } else {
-                            format!("{pct}% (Strict)")
+                            format!("{pct}%（厳しい）")
                         }
                     }),
             )
@@ -381,9 +381,9 @@ impl SettingsPanel {
         ui.separator();
 
         // List of Custom Recorded Gestures
-        ui.label(egui::RichText::new("Recorded Custom Gestures").strong().small());
+        ui.label(egui::RichText::new("録画済みカスタムジェスチャー").strong().small());
         if custom_templates.is_empty() {
-            ui.label(egui::RichText::new("No custom gestures recorded yet.").italics().color(Color32::from_gray(140)).small());
+            ui.label(egui::RichText::new("カスタムジェスチャーはまだ録画されていません。").italics().color(Color32::from_gray(140)).small());
         } else {
             let live_features = hand_frame.hands.first().map(|h| gestures::extract_hand_features(&h.landmarks));
             let mut to_delete: Option<String> = None;
@@ -416,18 +416,18 @@ impl SettingsPanel {
                             ui.label(egui::RichText::new(format!("• {}", tmpl.name)).strong().color(Color32::WHITE));
                             if is_active {
                                 ui.label(
-                                    egui::RichText::new("● MATCHED")
+                                    egui::RichText::new("● 一致")
                                         .color(Color32::from_rgb(80, 255, 120))
                                         .small()
                                         .strong(),
                                 );
                             }
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                if ui.button("🗑 Delete").clicked() {
+                                if ui.button("🗑 削除").clicked() {
                                     to_delete = Some(tmpl.name.clone());
                                 }
                                 ui.label(
-                                    egui::RichText::new(format!("({} samples)", tmpl.sample_count))
+                                    egui::RichText::new(format!("（{}サンプル）", tmpl.sample_count))
                                         .small()
                                         .color(Color32::from_gray(140)),
                                 );
@@ -437,7 +437,7 @@ impl SettingsPanel {
                         ui.add_space(4.0);
                         // Live similarity meter
                         ui.horizontal(|ui| {
-                            let match_pct_text = format!("Live Match: {:.0}%", live_similarity * 100.0);
+                            let match_pct_text = format!("現在の一致率: {:.0}%", live_similarity * 100.0);
                             ui.label(
                                 egui::RichText::new(match_pct_text)
                                     .small()
@@ -532,15 +532,15 @@ impl SettingsPanel {
 
         // Header & Quick Action Buttons
         ui.horizontal(|ui| {
-            ui.label(egui::RichText::new("Gesture-to-Action Studio").heading());
+            ui.label(egui::RichText::new("ジェスチャー→アクション スタジオ").heading());
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui
                     .add(
-                        egui::Button::new(egui::RichText::new("➕ Add Gesture / Studio").strong().color(Color32::WHITE))
+                        egui::Button::new(egui::RichText::new("➕ ジェスチャーを追加 / スタジオ").strong().color(Color32::WHITE))
                             .fill(Color32::from_rgb(30, 110, 220))
                             .corner_radius(CornerRadius::same(6)),
                     )
-                    .on_hover_text("Open the 6-step Gesture Mapping & Configuration Studio wizard")
+                    .on_hover_text("6ステップのジェスチャーマッピング＆設定スタジオを開く")
                     .clicked()
                 {
                     studio.open_create(&config.active_profile);
@@ -551,11 +551,11 @@ impl SettingsPanel {
         ui.horizontal(|ui| {
             if ui
                 .add(
-                    egui::Button::new("🔗 Saved Websites Library")
+                    egui::Button::new("🔗 保存済みWebサイトライブラリ")
                         .fill(Color32::from_rgb(45, 55, 75))
                         .corner_radius(CornerRadius::same(6)),
                 )
-                .on_hover_text("Manage custom website shortcuts and URLs")
+                .on_hover_text("カスタムWebサイトのショートカットとURLを管理")
                 .clicked()
             {
                 website_library.is_open = true;
@@ -563,7 +563,7 @@ impl SettingsPanel {
 
             if ui
                 .add(
-                    egui::Button::new("⚡ Quick Rule")
+                    egui::Button::new("⚡ クイックルール")
                         .fill(Color32::from_rgb(35, 45, 60))
                         .corner_radius(CornerRadius::same(6)),
                 )
@@ -571,7 +571,7 @@ impl SettingsPanel {
             {
                 let next_idx = config.action_rules.len() + 1;
                 config.action_rules.push(GestureActionRule::new(
-                    format!("Custom Rule {}", next_idx),
+                    format!("カスタムルール {}", next_idx),
                     "ThumbsUp",
                     HandFilter::Any,
                     ActionType::MediaPlayPause,
@@ -586,7 +586,7 @@ impl SettingsPanel {
 
         // Profile Selector & Profile Manager
         ui.horizontal(|ui| {
-            ui.label(egui::RichText::new("Profile:").strong());
+            ui.label(egui::RichText::new("プロファイル:").strong());
             egui::ComboBox::from_id_salt("settings_active_profile_select")
                 .selected_text(
                     config
@@ -607,7 +607,7 @@ impl SettingsPanel {
                 });
 
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let prof_btn_text = if self.show_profile_manager { "Hide Profiles ▲" } else { "Manage 📁" };
+                let prof_btn_text = if self.show_profile_manager { "プロファイルを隠す ▲" } else { "管理 📁" };
                 if ui.button(prof_btn_text).clicked() {
                     self.show_profile_manager = !self.show_profile_manager;
                 }
@@ -621,22 +621,22 @@ impl SettingsPanel {
                 .corner_radius(CornerRadius::same(6))
                 .inner_margin(Margin::same(8))
                 .show(ui, |ui| {
-                    ui.label(egui::RichText::new("Profile Management").strong().small());
+                    ui.label(egui::RichText::new("プロファイル管理").strong().small());
                     ui.add_space(4.0);
 
-                    ui.checkbox(&mut config.auto_profile_switching, "Auto-switch profile based on active application");
+                    ui.checkbox(&mut config.auto_profile_switching, "アクティブなアプリに応じてプロファイルを自動切替");
 
                     ui.add_space(4.0);
                     ui.horizontal(|ui| {
-                        ui.add(egui::TextEdit::singleline(&mut self.new_profile_name).hint_text("New Profile Name"));
-                        if ui.button("➕ Add").clicked() && !self.new_profile_name.trim().is_empty() {
+                        ui.add(egui::TextEdit::singleline(&mut self.new_profile_name).hint_text("新しいプロファイル名"));
+                        if ui.button("➕ 追加").clicked() && !self.new_profile_name.trim().is_empty() {
                             let name = self.new_profile_name.trim().to_string();
                             let id = name.to_lowercase().replace(' ', "_");
                             if !config.profiles.iter().any(|p| p.id == id) {
                                 config.profiles.push(GestureProfile {
                                     id: id.clone(),
                                     name: name.clone(),
-                                    description: format!("Custom profile: {}", name),
+                                    description: format!("カスタムプロファイル: {}", name),
                                     icon: "📁".into(),
                                     auto_app_triggers: Vec::new(),
                                 });
@@ -649,10 +649,10 @@ impl SettingsPanel {
 
                     ui.add_space(4.0);
                     ui.horizontal(|ui| {
-                        if ui.button("📋 Duplicate Current").clicked() {
+                        if ui.button("📋 現在のものを複製").clicked() {
                             if let Some(curr) = config.profiles.iter().find(|p| p.id == config.active_profile).cloned() {
                                 let new_id = format!("{}_copy", curr.id);
-                                let new_name = format!("{} (Copy)", curr.name);
+                                let new_name = format!("{}（コピー）", curr.name);
                                 config.profiles.push(GestureProfile {
                                     id: new_id.clone(),
                                     name: new_name,
@@ -666,7 +666,7 @@ impl SettingsPanel {
                         }
 
                         if config.profiles.len() > 1 && config.active_profile != "general" {
-                            if ui.button("🗑 Delete Current").clicked() {
+                            if ui.button("🗑 現在のものを削除").clicked() {
                                 let to_remove = config.active_profile.clone();
                                 config.profiles.retain(|p| p.id != to_remove);
                                 config.active_profile = "general".into();
@@ -689,9 +689,9 @@ impl SettingsPanel {
                 .inner_margin(Margin::same(8))
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
-                        ui.label(egui::RichText::new(format!("⚠ {} Potential Gesture Conflict(s)", conflicts.len())).strong().color(conflict_color));
+                        ui.label(egui::RichText::new(format!("⚠ ジェスチャーの競合候補 {}件", conflicts.len())).strong().color(conflict_color));
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            let text = if self.show_conflict_details { "Hide Details ▲" } else { "Show Details ▼" };
+                            let text = if self.show_conflict_details { "詳細を隠す ▲" } else { "詳細を表示 ▼" };
                             if ui.button(text).clicked() {
                                 self.show_conflict_details = !self.show_conflict_details;
                             }
@@ -701,10 +701,10 @@ impl SettingsPanel {
                     if self.show_conflict_details {
                         ui.add_space(4.0);
                         for c in &conflicts {
-                            let title = format!("• {} vs {} ({})", c.rule_a_name, c.rule_b_name, c.gesture_name);
+                            let title = format!("• {} と {}（{}）", c.rule_a_name, c.rule_b_name, gestures::gesture_id_display_name(&c.gesture_name));
                             ui.label(egui::RichText::new(title).strong().color(Color32::WHITE).small());
                             ui.label(egui::RichText::new(&c.message).small().color(Color32::from_gray(180)));
-                            ui.label(egui::RichText::new(format!("💡 Hint: {}", c.resolution_hint)).small().color(Color32::from_rgb(140, 220, 255)));
+                            ui.label(egui::RichText::new(format!("💡 ヒント: {}", c.resolution_hint)).small().color(Color32::from_rgb(140, 220, 255)));
                             ui.add_space(2.0);
                         }
                     }
@@ -729,14 +729,14 @@ impl SettingsPanel {
 
         // Search & Filter Controls
         ui.horizontal(|ui| {
-            ui.add(egui::TextEdit::singleline(&mut self.mapping_search).hint_text("🔍 Search mappings..."));
+            ui.add(egui::TextEdit::singleline(&mut self.mapping_search).hint_text("🔍 マッピングを検索…"));
             if !self.mapping_search.is_empty() && ui.button("✕").clicked() {
                 self.mapping_search.clear();
             }
         });
 
         ui.horizontal(|ui| {
-            ui.label("Hand:");
+            ui.label("手:");
             egui::ComboBox::from_id_salt("filter_hand_select")
                 .selected_text(&self.mapping_filter_hand)
                 .show_ui(ui, |ui| {
@@ -747,23 +747,23 @@ impl SettingsPanel {
                     }
                 });
 
-            ui.label("Profile:");
+            ui.label("プロファイル:");
             egui::ComboBox::from_id_salt("filter_profile_select")
                 .selected_text(&self.mapping_filter_profile)
                 .show_ui(ui, |ui| {
-                    if ui.selectable_label(self.mapping_filter_profile == "Active", "Active Profile").clicked() {
+                    if ui.selectable_label(self.mapping_filter_profile == "Active", "アクティブなプロファイル").clicked() {
                         self.mapping_filter_profile = "Active".into();
                     }
-                    if ui.selectable_label(self.mapping_filter_profile == "All", "All Profiles").clicked() {
+                    if ui.selectable_label(self.mapping_filter_profile == "All", "すべてのプロファイル").clicked() {
                         self.mapping_filter_profile = "All".into();
                     }
                 });
 
-            ui.label("Category:");
+            ui.label("カテゴリ:");
             egui::ComboBox::from_id_salt("filter_category_select")
                 .selected_text(&self.mapping_filter_category)
                 .show_ui(ui, |ui| {
-                    if ui.selectable_label(self.mapping_filter_category == "All", "All Categories").clicked() {
+                    if ui.selectable_label(self.mapping_filter_category == "All", "すべてのカテゴリ").clicked() {
                         self.mapping_filter_category = "All".into();
                     }
                     for cat in ActionCategory::all() {
@@ -903,7 +903,7 @@ impl SettingsPanel {
 
                         if is_rule_active && rule.enabled {
                             ui.label(
-                                egui::RichText::new("● ACTIVE")
+                                egui::RichText::new("● 動作中")
                                     .color(Color32::from_rgb(80, 255, 120))
                                     .small()
                                     .strong(),
@@ -911,10 +911,10 @@ impl SettingsPanel {
                         }
 
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if idx > 0 && ui.small_button("▲").on_hover_text("Move up in priority").clicked() {
+                            if idx > 0 && ui.small_button("▲").on_hover_text("優先順位を上げる").clicked() {
                                 move_up_id = Some(rule.id.clone());
                             }
-                            if idx + 1 < total_rules && ui.small_button("▼").on_hover_text("Move down").clicked() {
+                            if idx + 1 < total_rules && ui.small_button("▼").on_hover_text("下へ移動").clicked() {
                                 move_down_id = Some(rule.id.clone());
                             }
                         });
@@ -934,9 +934,9 @@ impl SettingsPanel {
 
                     // Row 2: Gesture & Hand metadata
                     ui.horizontal(|ui| {
-                        let gest_type = if rule.is_dynamic { "🌊 Dynamic" } else { "✋ Static" };
+                        let gest_type = if rule.is_dynamic { "🌊 動的" } else { "✋ 静的" };
                         ui.label(
-                            egui::RichText::new(format!("🖐 {} | {} ({})", rule.hand.display_name(), rule.gesture_name, gest_type))
+                            egui::RichText::new(format!("🖐 {} | {} ({})", rule.hand.display_name(), gestures::gesture_id_display_name(&rule.gesture_name), gest_type))
                                 .small()
                                 .color(Color32::from_gray(170)),
                         );
@@ -953,15 +953,15 @@ impl SettingsPanel {
                     // Row 3: Trigger mode and parameters
                     ui.horizontal(|ui| {
                         let trigger_txt = match &rule.trigger_mode {
-                            TriggerMode::OnTrigger => "Fire Once".to_string(),
-                            TriggerMode::RepeatWhileHeld { interval_ms } => format!("Repeat ({}ms)", interval_ms),
-                            TriggerMode::OnRelease => "On Release".to_string(),
-                            TriggerMode::DoubleActivation { window_ms } => format!("Double-Tap ({}ms)", window_ms),
-                            TriggerMode::ContinuousMotion { sensitivity } => format!("Continuous Motion ({:.1}x)", sensitivity),
+                            TriggerMode::OnTrigger => "1回だけ発動".to_string(),
+                            TriggerMode::RepeatWhileHeld { interval_ms } => format!("繰り返し（{}ms）", interval_ms),
+                            TriggerMode::OnRelease => "離したとき".to_string(),
+                            TriggerMode::DoubleActivation { window_ms } => format!("ダブルタップ（{}ms）", window_ms),
+                            TriggerMode::ContinuousMotion { sensitivity } => format!("連続モーション（{:.1}倍）", sensitivity),
                         };
-                        ui.label(egui::RichText::new(format!("Trigger: {}", trigger_txt)).small().color(Color32::from_gray(140)));
+                        ui.label(egui::RichText::new(format!("トリガー: {}", trigger_txt)).small().color(Color32::from_gray(140)));
                         if rule.hold_duration_ms > 0 {
-                            ui.label(egui::RichText::new(format!("Hold: {}ms", rule.hold_duration_ms)).small().color(Color32::from_rgb(220, 180, 100)));
+                            ui.label(egui::RichText::new(format!("長押し: {}ms", rule.hold_duration_ms)).small().color(Color32::from_rgb(220, 180, 100)));
                         }
                     });
 
@@ -971,38 +971,38 @@ impl SettingsPanel {
                     ui.horizontal(|ui| {
                         if ui
                             .add(
-                                egui::Button::new("⚡ Test")
+                                egui::Button::new("⚡ テスト")
                                     .fill(Color32::from_rgb(50, 60, 80))
                                     .corner_radius(CornerRadius::same(4)),
                             )
-                            .on_hover_text("Execute this action right now")
+                            .on_hover_text("このアクションを今すぐ実行")
                             .clicked()
                         {
                             actions::dispatcher::execute_action(&rule.action);
                             self.action_test_msg = Some((
-                                format!("Executed: {}", rule.name),
+                                format!("実行しました: {}", rule.name),
                                 Instant::now(),
                             ));
                         }
 
                         if ui
                             .add(
-                                egui::Button::new("✏ Edit")
+                                egui::Button::new("✏ 編集")
                                     .fill(Color32::from_rgb(40, 50, 70))
                                     .corner_radius(CornerRadius::same(4)),
                             )
-                            .on_hover_text("Edit in Gesture Studio Wizard")
+                            .on_hover_text("ジェスチャースタジオで編集")
                             .clicked()
                         {
                             studio.open_edit(rule);
                         }
 
-                        if ui.button("📋 Duplicate").clicked() {
+                        if ui.button("📋 複製").clicked() {
                             to_duplicate_id = Some(rule.id.clone());
                         }
 
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.button("🗑 Delete").clicked() {
+                            if ui.button("🗑 削除").clicked() {
                                 to_delete_id = Some(rule.id.clone());
                             }
                         });
@@ -1019,11 +1019,11 @@ impl SettingsPanel {
                 .inner_margin(Margin::same(12))
                 .show(ui, |ui| {
                     ui.label(
-                        egui::RichText::new("No gesture mappings found matching the current filters.")
+                        egui::RichText::new("現在のフィルターに一致するジェスチャーマッピングがありません。")
                             .italics()
                             .color(Color32::from_gray(140)),
                     );
-                    if ui.button("Reset Search / Filters").clicked() {
+                    if ui.button("検索 / フィルターをリセット").clicked() {
                         self.mapping_search.clear();
                         self.mapping_filter_hand = "All".into();
                         self.mapping_filter_profile = "Active".into();
@@ -1041,7 +1041,7 @@ impl SettingsPanel {
             if let Some(pos) = config.action_rules.iter().position(|r| r.id == dup_id) {
                 let mut cloned = config.action_rules[pos].clone();
                 cloned.id = format!("{}_{}", cloned.id, Instant::now().elapsed().as_millis());
-                cloned.name = format!("{} (Copy)", cloned.name);
+                cloned.name = format!("{}（コピー）", cloned.name);
                 config.action_rules.insert(pos + 1, cloned);
                 changed = true;
             }
@@ -1083,16 +1083,16 @@ impl SettingsPanel {
     ) -> bool {
         let mut changed = false;
 
-        ui.label(egui::RichText::new("Mouse Emulation & Cursor Control").strong());
+        ui.label(egui::RichText::new("マウスエミュレーションとカーソル操作").strong());
         ui.label(
-            egui::RichText::new("Direct Windows mouse control via natural hand tracking.")
+            egui::RichText::new("自然なハンドトラッキングでWindowsのマウスを直接操作します。")
                 .small()
                 .color(Color32::from_gray(150)),
         );
         ui.add_space(6.0);
 
         // Master toggle
-        if ui.checkbox(&mut config.enable_cursor_control, "Enable Desktop Cursor Control").changed() {
+        if ui.checkbox(&mut config.enable_cursor_control, "デスクトップカーソル操作を有効化").changed() {
             changed = true;
         }
 
@@ -1103,21 +1103,21 @@ impl SettingsPanel {
             (
                 Color32::from_rgb(26, 26, 32),
                 Color32::from_rgb(50, 50, 60),
-                "DISABLED (Check box above to enable)",
+                "無効（上のチェックボックスで有効化）",
                 Color32::from_gray(140),
             )
         } else if cursor_engaged {
             (
                 Color32::from_rgb(18, 38, 24),
                 Color32::from_rgb(40, 160, 80),
-                "● ENGAGED — Moving Desktop Cursor",
+                "● 接続中 — デスクトップカーソルを移動中",
                 Color32::from_rgb(80, 255, 120),
             )
         } else {
             (
                 Color32::from_rgb(20, 24, 34),
                 Color32::from_rgb(45, 60, 90),
-                "◌ STANDBY — Ready for clutch pose",
+                "◌ 待機中 — クラッチポーズ待ち",
                 Color32::from_rgb(180, 200, 240),
             )
         };
@@ -1129,7 +1129,7 @@ impl SettingsPanel {
             .inner_margin(Margin::same(10))
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new("Cursor Status:").small().strong().color(Color32::WHITE));
+                    ui.label(egui::RichText::new("カーソルの状態:").small().strong().color(Color32::WHITE));
                     ui.label(egui::RichText::new(status_text).small().strong().color(status_color));
                 });
             });
@@ -1138,28 +1138,28 @@ impl SettingsPanel {
         ui.separator();
 
         // Section 1: Hand Allocation & Tracking Hand
-        ui.label(egui::RichText::new("Hand Tracking Allocation").strong());
+        ui.label(egui::RichText::new("ハンドトラッキングの割り当て").strong());
         ui.label(
-            egui::RichText::new("Choose which hand moves the cursor and which hand triggers clicks:")
+            egui::RichText::new("カーソルを動かす手とクリックする手を選択:")
                 .small()
                 .color(Color32::from_gray(150)),
         );
         ui.add_space(4.0);
 
         ui.horizontal(|ui| {
-            ui.label("Cursor Tracking Hand:");
+            ui.label("カーソル追跡する手:");
             egui::ComboBox::from_id_salt("tracking_hand_combo")
                 .selected_text(config.cursor_tracking_hand.display_name())
                 .show_ui(ui, |ui| {
-                    if ui.selectable_label(config.cursor_tracking_hand == CursorTrackingHand::Auto, "Auto (First Hand)").clicked() {
+                    if ui.selectable_label(config.cursor_tracking_hand == CursorTrackingHand::Auto, "自動（最初に検出した手）").clicked() {
                         config.cursor_tracking_hand = CursorTrackingHand::Auto;
                         changed = true;
                     }
-                    if ui.selectable_label(config.cursor_tracking_hand == CursorTrackingHand::Right, "Right Hand Only").clicked() {
+                    if ui.selectable_label(config.cursor_tracking_hand == CursorTrackingHand::Right, "右手のみ").clicked() {
                         config.cursor_tracking_hand = CursorTrackingHand::Right;
                         changed = true;
                     }
-                    if ui.selectable_label(config.cursor_tracking_hand == CursorTrackingHand::Left, "Left Hand Only").clicked() {
+                    if ui.selectable_label(config.cursor_tracking_hand == CursorTrackingHand::Left, "左手のみ").clicked() {
                         config.cursor_tracking_hand = CursorTrackingHand::Left;
                         changed = true;
                     }
@@ -1170,9 +1170,9 @@ impl SettingsPanel {
         ui.separator();
 
         // Section 2: Clutch & Click Triggers
-        ui.label(egui::RichText::new("Mouse Triggers & Combinations").strong());
+        ui.label(egui::RichText::new("マウストリガーと組み合わせ").strong());
         ui.label(
-            egui::RichText::new("Assign gestures and hands for cursor engagement and clicks:")
+            egui::RichText::new("カーソル接続とクリックに使うジェスチャーと手を割り当て:")
                 .small()
                 .color(Color32::from_gray(150)),
         );
@@ -1194,19 +1194,19 @@ impl SettingsPanel {
         ];
 
         ui.horizontal(|ui| {
-            ui.label("Clutch Mode:");
+            ui.label("クラッチモード:");
             let mode_text = match config.clutch_mode {
-                ClutchMode::Hold => "Hold Gesture",
-                ClutchMode::Toggle => "Toggle On / Off",
+                ClutchMode::Hold => "ジェスチャーを長押し",
+                ClutchMode::Toggle => "オン / オフ切替",
             };
             egui::ComboBox::from_id_salt("clutch_mode_combo")
                 .selected_text(mode_text)
                 .show_ui(ui, |ui| {
-                    if ui.selectable_label(config.clutch_mode == ClutchMode::Hold, "Hold Gesture (Active while held)").clicked() {
+                    if ui.selectable_label(config.clutch_mode == ClutchMode::Hold, "長押し（保持中だけ有効）").clicked() {
                         config.clutch_mode = ClutchMode::Hold;
                         changed = true;
                     }
-                    if ui.selectable_label(config.clutch_mode == ClutchMode::Toggle, "Toggle On / Off (Latch on detection)").clicked() {
+                    if ui.selectable_label(config.clutch_mode == ClutchMode::Toggle, "オン / オフ切替（検出で固定）").clicked() {
                         config.clutch_mode = ClutchMode::Toggle;
                         changed = true;
                     }
@@ -1214,7 +1214,7 @@ impl SettingsPanel {
         });
 
         ui.horizontal(|ui| {
-            ui.label("Clutch Gesture:");
+            ui.label("クラッチジェスチャー:");
             egui::ComboBox::from_id_salt("combo_clutch_gesture")
                 .selected_text(&config.bindings.cursor_clutch)
                 .show_ui(ui, |ui| {
@@ -1225,7 +1225,7 @@ impl SettingsPanel {
                         }
                     }
                 });
-            ui.label("Hand:");
+            ui.label("手:");
             egui::ComboBox::from_id_salt("combo_clutch_hand")
                 .selected_text(config.clutch_hand.display_name())
                 .show_ui(ui, |ui| {
@@ -1239,7 +1239,7 @@ impl SettingsPanel {
         });
 
         ui.horizontal(|ui| {
-            ui.label("Primary Click / Drag:");
+            ui.label("主クリック / ドラッグ:");
             egui::ComboBox::from_id_salt("combo_primary_click")
                 .selected_text(&config.bindings.primary_click)
                 .show_ui(ui, |ui| {
@@ -1250,7 +1250,7 @@ impl SettingsPanel {
                         }
                     }
                 });
-            ui.label("Hand:");
+            ui.label("手:");
             egui::ComboBox::from_id_salt("combo_primary_hand")
                 .selected_text(config.primary_click_hand.display_name())
                 .show_ui(ui, |ui| {
@@ -1264,7 +1264,7 @@ impl SettingsPanel {
         });
 
         ui.horizontal(|ui| {
-            ui.label("Secondary (Right) Click:");
+            ui.label("副クリック（右クリック）:");
             egui::ComboBox::from_id_salt("combo_secondary_click")
                 .selected_text(&config.bindings.secondary_click)
                 .show_ui(ui, |ui| {
@@ -1275,7 +1275,7 @@ impl SettingsPanel {
                         }
                     }
                 });
-            ui.label("Hand:");
+            ui.label("手:");
             egui::ComboBox::from_id_salt("combo_secondary_hand")
                 .selected_text(config.secondary_click_hand.display_name())
                 .show_ui(ui, |ui| {
@@ -1289,7 +1289,7 @@ impl SettingsPanel {
         });
 
         ui.horizontal(|ui| {
-            ui.label("Middle Click:");
+            ui.label("中クリック:");
             egui::ComboBox::from_id_salt("combo_middle_click")
                 .selected_text(&config.middle_click_gesture)
                 .show_ui(ui, |ui| {
@@ -1300,7 +1300,7 @@ impl SettingsPanel {
                         }
                     }
                 });
-            ui.label("Hand:");
+            ui.label("手:");
             egui::ComboBox::from_id_salt("combo_middle_hand")
                 .selected_text(config.middle_click_hand.display_name())
                 .show_ui(ui, |ui| {
@@ -1322,9 +1322,9 @@ impl SettingsPanel {
             .inner_margin(Margin::same(8))
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new("💡 Bimanual Tip:").small().strong().color(Color32::from_rgb(120, 200, 255)));
+                    ui.label(egui::RichText::new("💡 両手操作のヒント:").small().strong().color(Color32::from_rgb(120, 200, 255)));
                     ui.label(
-                        egui::RichText::new("Set Hand to 'Left Hand' or 'Opposite Hand' for Clicks to move the mouse with your right hand and click with your left hand without cursor tremor!")
+                        egui::RichText::new("クリックの手を「左手」や「反対の手」に設定すると、右手でマウスを動かしながら左手でクリックでき、カーソルがぶれません")
                             .small()
                             .color(Color32::from_gray(180)),
                     );
@@ -1335,22 +1335,22 @@ impl SettingsPanel {
         ui.separator();
 
         // Section 2: Ergonomics & Speed Tuning
-        ui.label(egui::RichText::new("Movement & Ergonomics").strong());
+        ui.label(egui::RichText::new("動きとエルゴノミクス").strong());
 
         ui.horizontal(|ui| {
-            ui.label("Tracking Anchor:");
+            ui.label("追跡アンカー:");
             let anchor_text = match config.cursor_anchor {
-                CursorAnchor::IndexTip => "Index Fingertip",
-                CursorAnchor::PalmCenter => "Palm Center",
+                CursorAnchor::IndexTip => "人差し指の先",
+                CursorAnchor::PalmCenter => "手のひらの中心",
             };
             egui::ComboBox::from_id_salt("cursor_anchor_combo")
                 .selected_text(anchor_text)
                 .show_ui(ui, |ui| {
-                    if ui.selectable_label(config.cursor_anchor == CursorAnchor::IndexTip, "Index Fingertip (Precise)").clicked() {
+                    if ui.selectable_label(config.cursor_anchor == CursorAnchor::IndexTip, "人差し指の先（精密）").clicked() {
                         config.cursor_anchor = CursorAnchor::IndexTip;
                         changed = true;
                     }
-                    if ui.selectable_label(config.cursor_anchor == CursorAnchor::PalmCenter, "Palm Center (Steady)").clicked() {
+                    if ui.selectable_label(config.cursor_anchor == CursorAnchor::PalmCenter, "手のひらの中心（安定）").clicked() {
                         config.cursor_anchor = CursorAnchor::PalmCenter;
                         changed = true;
                     }
@@ -1358,17 +1358,17 @@ impl SettingsPanel {
         });
 
         ui.add_space(4.0);
-        ui.label(egui::RichText::new(format!("Cursor Speed: {:.2}x", config.cursor_speed)).small());
+        ui.label(egui::RichText::new(format!("カーソル速度: {:.2}倍", config.cursor_speed)).small());
         if ui.add(Slider::new(&mut config.cursor_speed, 0.5..=3.0).step_by(0.05)).changed() {
             changed = true;
         }
 
-        ui.label(egui::RichText::new(format!("Non-linear Acceleration: {:.2}x", config.cursor_acceleration)).small());
+        ui.label(egui::RichText::new(format!("非線形加速: {:.2}倍", config.cursor_acceleration)).small());
         if ui.add(Slider::new(&mut config.cursor_acceleration, 1.0..=2.5).step_by(0.05)).changed() {
             changed = true;
         }
 
-        ui.label(egui::RichText::new(format!("Active Interaction Box: {:.0}% of FOV", config.interaction_box_scale * 100.0)).small());
+        ui.label(egui::RichText::new(format!("有効操作範囲: 視野の{:.0}%", config.interaction_box_scale * 100.0)).small());
         if ui.add(Slider::new(&mut config.interaction_box_scale, 0.40..=0.90).step_by(0.05)).changed() {
             changed = true;
         }
@@ -1392,15 +1392,15 @@ impl SettingsPanel {
         let mut config_changed = false;
 
         // 1. Camera Device Selection
-        ui.label(egui::RichText::new("Camera Device").strong());
+        ui.label(egui::RichText::new("カメラデバイス").strong());
         if devices.is_empty() {
-            ui.label(egui::RichText::new("No devices found").italics().color(Color32::from_gray(140)));
+            ui.label(egui::RichText::new("デバイスが見つかりません").italics().color(Color32::from_gray(140)));
         } else {
             let current_name = devices
                 .iter()
                 .find(|d| d.index == config.camera_index)
                 .map(|d| d.name.as_str())
-                .unwrap_or("Select camera");
+                .unwrap_or("カメラを選択");
 
             egui::ComboBox::from_id_salt("camera_device_combo")
                 .selected_text(current_name)
@@ -1421,7 +1421,7 @@ impl SettingsPanel {
                 });
         }
 
-        if ui.button("⟳ Refresh Cameras").clicked() {
+        if ui.button("⟳ カメラを再検索").clicked() {
             let _ = control_tx.send(CameraControl::RefreshDevices);
         }
 
@@ -1429,7 +1429,7 @@ impl SettingsPanel {
         ui.separator();
 
         // 2. Resolution & Framerate
-        ui.label(egui::RichText::new("Capture Format").strong());
+        ui.label(egui::RichText::new("キャプチャ形式").strong());
         let formats: &[(u32, u32, u32, &str)] = &[
             (640, 480, 30, "640x480 @ 30 FPS"),
             (1280, 720, 30, "1280x720 @ 30 FPS"),
@@ -1441,7 +1441,7 @@ impl SettingsPanel {
             .iter()
             .find(|(w, h, f, _)| *w == config.width && *h == config.height && *f == config.fps)
             .map(|(_, _, _, label)| *label)
-            .unwrap_or("Custom Resolution");
+            .unwrap_or("カスタム解像度");
 
         egui::ComboBox::from_id_salt("camera_format_combo")
             .selected_text(current_format_label)
@@ -1467,18 +1467,18 @@ impl SettingsPanel {
         ui.separator();
 
         // 3. Display & Tracking Options
-        ui.label(egui::RichText::new("Display & Tracking").strong());
-        if ui.checkbox(&mut config.mirror, "Mirror Video Feed").changed() {
+        ui.label(egui::RichText::new("表示とトラッキング").strong());
+        if ui.checkbox(&mut config.mirror, "映像を左右反転").changed() {
             config_changed = true;
             let _ = tracker_control_tx.send(TrackerControl::SetCursorConfig(config.to_cursor_pipeline_config()));
         }
 
-        if ui.checkbox(&mut config.show_camera_feed, "Show Camera Feed").changed() {
+        if ui.checkbox(&mut config.show_camera_feed, "カメラ映像を表示").changed() {
             config_changed = true;
         }
 
         ui.horizontal(|ui| {
-            ui.label("Max Hands:");
+            ui.label("最大の手の数:");
             if ui.radio_value(&mut config.max_hands, 1, "1").changed() {
                 config_changed = true;
                 let _ = tracker_control_tx.send(TrackerControl::SetMaxHands(config.max_hands));
@@ -1493,8 +1493,8 @@ impl SettingsPanel {
         ui.separator();
 
         // 4. One Euro Filter Smoothing Controls
-        ui.label(egui::RichText::new("Landmark Smoothing (One Euro)").strong());
-        ui.label(egui::RichText::new("Min Cutoff (lower = less stationary jitter):").small());
+        ui.label(egui::RichText::new("ランドマーク平滑化（One Euro）").strong());
+        ui.label(egui::RichText::new("最小カットオフ（低いほど静止時のぶれが減る）:").small());
         if ui
             .add(Slider::new(&mut config.smoothing.min_cutoff, 0.1..=3.0).step_by(0.1))
             .changed()
@@ -1503,7 +1503,7 @@ impl SettingsPanel {
             let _ = tracker_control_tx.send(TrackerControl::SetSmoothing(config.smoothing));
         }
 
-        ui.label(egui::RichText::new("Beta (higher = less fast-motion lag):").small());
+        ui.label(egui::RichText::new("Beta（高いほど高速動作の遅れが減る）:").small());
         if ui
             .add(Slider::new(&mut config.smoothing.beta, 0.1..=10.0).step_by(0.1))
             .changed()
@@ -1516,23 +1516,23 @@ impl SettingsPanel {
         ui.separator();
 
         // 5. Visual Styling
-        ui.label(egui::RichText::new("Skeleton Appearance").strong());
+        ui.label(egui::RichText::new("スケルトンの見た目").strong());
         ui.horizontal(|ui| {
-            ui.label("Joint Radius:");
+            ui.label("関節の半径:");
             if ui.add(DragValue::new(&mut config.joint_radius).speed(0.2).range(1.0..=12.0)).changed() {
                 config_changed = true;
             }
         });
 
         ui.horizontal(|ui| {
-            ui.label("Fingertip Radius:");
+            ui.label("指先の半径:");
             if ui.add(DragValue::new(&mut config.fingertip_radius).speed(0.2).range(2.0..=16.0)).changed() {
                 config_changed = true;
             }
         });
 
         ui.horizontal(|ui| {
-            ui.label("Bone Thickness:");
+            ui.label("骨の太さ:");
             if ui.add(DragValue::new(&mut config.bone_thickness).speed(0.2).range(1.0..=8.0)).changed() {
                 config_changed = true;
             }
@@ -1541,21 +1541,21 @@ impl SettingsPanel {
         // 6. Astral Animation & Reels Effects
         ui.add_space(8.0);
         ui.separator();
-        ui.label(egui::RichText::new("✨ Astral Animation (Instagram Reels Mode)").strong().color(Color32::from_rgb(140, 230, 255)));
+        ui.label(egui::RichText::new("✨ アストラルアニメーション（Instagramリールモード）").strong().color(Color32::from_rgb(140, 230, 255)));
         ui.label(
-            egui::RichText::new("Create vibrant glowing particle trails, light ribbons, and sacred mandalas with your fingers.")
+            egui::RichText::new("指で鮮やかに光る粒子の軌跡や光のリボン、神聖な曼荼羅を描けます。")
                 .small()
                 .color(Color32::from_gray(160)),
         );
         ui.add_space(4.0);
 
-        if ui.checkbox(&mut config.enable_astral_animation, "Enable Astral Finger Animation").changed() {
+        if ui.checkbox(&mut config.enable_astral_animation, "アストラル指アニメーションを有効化").changed() {
             config_changed = true;
         }
 
         if config.enable_astral_animation {
             ui.horizontal(|ui| {
-                ui.label("Theme:");
+                ui.label("テーマ:");
                 egui::ComboBox::from_id_salt("astral_theme_picker")
                     .selected_text(config.astral_theme.display_name())
                     .show_ui(ui, |ui| {
@@ -1574,16 +1574,16 @@ impl SettingsPanel {
                     });
             });
 
-            if ui.checkbox(&mut config.astral_mandalas, "Show Rotating Palm Mandalas / Glyphs").changed() {
+            if ui.checkbox(&mut config.astral_mandalas, "回転する手のひらの曼荼羅 / グリフを表示").changed() {
                 config_changed = true;
             }
 
-            if ui.checkbox(&mut config.astral_constellations, "Show Fingertip Constellation Webbing").changed() {
+            if ui.checkbox(&mut config.astral_constellations, "指先の星座状の網を表示").changed() {
                 config_changed = true;
             }
 
             ui.horizontal(|ui| {
-                ui.label("Particle Density:");
+                ui.label("粒子の密度:");
                 if ui.add(Slider::new(&mut config.astral_particle_density, 0.2..=2.5).step_by(0.1)).changed() {
                     config_changed = true;
                 }
@@ -1593,18 +1593,18 @@ impl SettingsPanel {
         // 7. System Tray & Power Switches
         ui.add_space(8.0);
         ui.separator();
-        ui.label(egui::RichText::new("System Tray & Power Switches").strong());
+        ui.label(egui::RichText::new("システムトレイと電源スイッチ").strong());
         if ui
-            .checkbox(&mut config.close_to_tray, "Minimize to System Tray on Close (✕)")
-            .on_hover_text("When enabled, clicking ✕ minimizes HandDesk to the system tray so gestures keep running in the background.")
+            .checkbox(&mut config.close_to_tray, "閉じるときシステムトレイに最小化（✕）")
+            .on_hover_text("有効にすると✕をクリックしたときにHandDeskがシステムトレイに最小化され、ジェスチャーはバックグラウンドで動き続けます。")
             .changed()
         {
             config_changed = true;
         }
 
         if ui
-            .checkbox(&mut config.enable_double_clap_toggle, "Enable Double-Clap Quick Toggle (Small Switch)")
-            .on_hover_text("Clapping hands twice in front of the camera instantly pauses or resumes gesture control with an audio chime.")
+            .checkbox(&mut config.enable_double_clap_toggle, "ダブルクラップのクイック切替を有効化（小さなスイッチ）")
+            .on_hover_text("カメラの前で2回手を叩くと、チャイムとともにジェスチャー操作をすぐに一時停止 / 再開します。")
             .changed()
         {
             config_changed = true;
@@ -1612,7 +1612,7 @@ impl SettingsPanel {
         }
 
         ui.add_space(12.0);
-        if ui.button("Restore Default Settings").clicked() {
+        if ui.button("既定の設定に戻す").clicked() {
             *config = AppConfig::default();
             config_changed = true;
             let _ = control_tx.send(CameraControl::Reconfigure(CameraConfig {

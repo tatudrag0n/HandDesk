@@ -1,6 +1,7 @@
 //! HandDesk Application Binary Entrypoint.
 
 mod app;
+mod fonts;
 mod config;
 mod pipeline;
 mod tray;
@@ -15,19 +16,19 @@ fn main() -> anyhow::Result<()> {
     if args.iter().any(|a| a == "--list-cameras" || a == "-l") {
         use camera::{CameraBackend, NokhwaBackend};
         let backend = NokhwaBackend::new();
-        println!("Scanning connected camera devices (Media Foundation)...");
+        println!("接続中のカメラデバイスをスキャンしています（Media Foundation）...");
         match backend.query_devices() {
             Ok(devices) => {
                 if devices.is_empty() {
-                    println!("No camera devices detected on system.");
+                    println!("システムにカメラデバイスが検出されませんでした。");
                 } else {
-                    println!("Found {} camera device(s):", devices.len());
+                    println!("カメラデバイスが {} 台見つかりました：", devices.len());
                     for dev in &devices {
                         println!("  [{}] {} ({})", dev.index, dev.name, dev.description);
                     }
                 }
             }
-            Err(e) => eprintln!("Error querying cameras: {e}"),
+            Err(e) => eprintln!("カメラの照会エラー：{e}"),
         }
         return Ok(());
     }
@@ -44,7 +45,7 @@ fn main() -> anyhow::Result<()> {
     // Catch and log any panics instead of abrupt silent closing
     std::panic::set_hook(Box::new(|panic_info| {
         tracing::error!("Application panic occurred: {panic_info}");
-        eprintln!("Application panic occurred: {panic_info}");
+        eprintln!("アプリケーションでパニックが発生しました：{panic_info}");
     }));
 
     tracing::info!("Launching HandDesk Phase 1...");
@@ -53,7 +54,7 @@ fn main() -> anyhow::Result<()> {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1280.0, 760.0])
             .with_min_inner_size([800.0, 540.0])
-            .with_title("HandDesk - Live Hand Tracking Visualizer"),
+            .with_title("HandDesk - ライブ手トラッキング・ビジュアライザー"),
         renderer: eframe::Renderer::Wgpu,
         ..Default::default()
     };
@@ -61,9 +62,12 @@ fn main() -> anyhow::Result<()> {
     eframe::run_native(
         "HandDesk",
         native_options,
-        Box::new(|cc| Ok(Box::new(HandDeskApp::new(cc)))),
+        Box::new(|cc| {
+            fonts::install_japanese_font(&cc.egui_ctx);
+            Ok(Box::new(HandDeskApp::new(cc)))
+        }),
     )
-    .map_err(|e| anyhow::anyhow!("Eframe application error: {e}"))?;
+    .map_err(|e| anyhow::anyhow!("eframeアプリケーションエラー：{e}"))?;
 
     tracing::info!("HandDesk exited cleanly");
     Ok(())

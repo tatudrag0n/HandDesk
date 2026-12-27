@@ -20,12 +20,12 @@ pub enum StudioStep {
 impl StudioStep {
     pub fn display_name(&self) -> &'static str {
         match self {
-            Self::ActionSelection => "1. Action",
-            Self::ActionParameters => "2. Parameters",
-            Self::HandSelection => "3. Hand & Pose",
-            Self::GestureSelection => "4. Gesture",
-            Self::BehaviorAndContext => "5. Behavior",
-            Self::ReviewAndTest => "6. Review & Test",
+            Self::ActionSelection => "1. アクション",
+            Self::ActionParameters => "2. パラメータ",
+            Self::HandSelection => "3. 手とポーズ",
+            Self::GestureSelection => "4. ジェスチャー",
+            Self::BehaviorAndContext => "5. 動作",
+            Self::ReviewAndTest => "6. 確認とテスト",
         }
     }
 }
@@ -101,12 +101,12 @@ impl GestureStudioUi {
             is_open: false,
             current_step: StudioStep::ActionSelection,
             editing_rule_id: None,
-            rule_name: "New Gesture Action".into(),
+            rule_name: "新しいジェスチャーアクション".into(),
             selected_category: None,
             action_search_query: String::new(),
             selected_action: ActionType::MediaPlayPause,
-            selected_action_name: "Play / Pause Toggle".into(),
-            selected_action_desc: "Toggle media playback on active player.".into(),
+            selected_action_name: "再生 / 一時停止の切替".into(),
+            selected_action_desc: "アクティブなプレーヤーの再生を切り替えます。".into(),
             selected_action_icon: "⏯".into(),
 
             url_input: "https://www.youtube.com".into(),
@@ -154,10 +154,10 @@ impl GestureStudioUi {
         self.is_open = true;
         self.current_step = StudioStep::ActionSelection;
         self.editing_rule_id = None;
-        self.rule_name = "New Gesture Action".into();
+        self.rule_name = "新しいジェスチャーアクション".into();
         self.selected_action = ActionType::MediaPlayPause;
-        self.selected_action_name = "Play / Pause Toggle".into();
-        self.selected_action_desc = "Toggle playback on Spotify, YouTube, or active media player.".into();
+        self.selected_action_name = "再生 / 一時停止の切替".into();
+        self.selected_action_desc = "Spotify、YouTube、またはアクティブなメディアプレーヤーの再生を切り替えます。".into();
         self.selected_action_icon = "⏯".into();
         self.selected_hand = HandFilter::Any;
         self.selected_palm_orientation = PalmOrientation::Any;
@@ -243,7 +243,7 @@ impl GestureStudioUi {
             self.selected_action_icon = entry.icon.to_string();
         } else {
             self.selected_action_name = rule.action.display_name();
-            self.selected_action_desc = "Custom action".into();
+            self.selected_action_desc = "カスタムアクション".into();
             self.selected_action_icon = "⚡".into();
         }
 
@@ -329,7 +329,7 @@ impl GestureStudioUi {
         let mut config_changed = false;
         let mut is_open = self.is_open;
 
-        egui::Window::new("🖐 Gesture Mapping & Configuration Studio")
+        egui::Window::new("🖐 ジェスチャーマッピング＆設定スタジオ")
             .collapsible(false)
             .resizable(true)
             .min_width(960.0)
@@ -403,7 +403,7 @@ impl GestureStudioUi {
                 // Bottom Wizard Navigation Bar
                 ui.horizontal(|ui| {
                     if self.current_step != StudioStep::ActionSelection {
-                        if ui.button("⬅ Back").clicked() {
+                        if ui.button("⬅ 戻る").clicked() {
                             self.current_step = match self.current_step {
                                 StudioStep::ActionSelection => StudioStep::ActionSelection,
                                 StudioStep::ActionParameters => StudioStep::ActionSelection,
@@ -418,7 +418,7 @@ impl GestureStudioUi {
                     if self.current_step != StudioStep::ReviewAndTest {
                         if ui
                             .add(
-                                egui::Button::new("Next ➔")
+                                egui::Button::new("次へ ➔")
                                     .fill(Color32::from_rgb(35, 75, 135))
                                     .corner_radius(CornerRadius::same(6)),
                             )
@@ -436,13 +436,13 @@ impl GestureStudioUi {
                     }
 
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.button("✕ Cancel").clicked() {
+                        if ui.button("✕ キャンセル").clicked() {
                             self.is_open = false;
                         }
 
                         if ui
                             .add(
-                                egui::Button::new("💾 Save Mapping")
+                                egui::Button::new("💾 マッピングを保存")
                                     .fill(Color32::from_rgb(30, 140, 70))
                                     .corner_radius(CornerRadius::same(6)),
                             )
@@ -455,11 +455,11 @@ impl GestureStudioUi {
                         if let Some(rule_id) = &self.editing_rule_id {
                             if ui
                                 .add(
-                                    egui::Button::new("🗑 Delete Mapping")
+                                    egui::Button::new("🗑 マッピングを削除")
                                         .fill(Color32::from_rgb(140, 40, 40))
                                         .corner_radius(CornerRadius::same(6)),
                                 )
-                                .on_hover_text("Permanently delete this gesture mapping")
+                                .on_hover_text("このジェスチャーマッピングを完全に削除")
                                 .clicked()
                             {
                                 config.action_rules.retain(|r| r.id != *rule_id);
@@ -470,17 +470,17 @@ impl GestureStudioUi {
 
                         if ui
                             .add(
-                                egui::Button::new("⚡ Test Action")
+                                egui::Button::new("⚡ アクションをテスト")
                                     .fill(Color32::from_rgb(180, 110, 30))
                                     .corner_radius(CornerRadius::same(6)),
                             )
-                            .on_hover_text("Execute the configured action right now to test it")
+                            .on_hover_text("設定したアクションを今すぐ実行してテスト")
                             .clicked()
                         {
                             let act = self.build_current_action();
                             actions::dispatcher::execute_action(&act);
                             self.test_action_message = Some((
-                                format!("Executed: {}", act.display_name()),
+                                format!("実行しました: {}", act.display_name()),
                                 std::time::Instant::now(),
                             ));
                         }
@@ -495,10 +495,10 @@ impl GestureStudioUi {
     /// Step 1: Action Library & Search
     fn render_step_action(&mut self, ui: &mut Ui, _config: &AppConfig) {
         ui.horizontal(|ui| {
-            ui.label(egui::RichText::new("Step 1: Choose What Should Happen").strong().size(16.0));
+            ui.label(egui::RichText::new("ステップ1: 起こす動作を選択").strong().size(16.0));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.label(
-                    egui::RichText::new(format!("Selected: {} {}", self.selected_action_icon, self.selected_action_name))
+                    egui::RichText::new(format!("選択中: {} {}", self.selected_action_icon, self.selected_action_name))
                         .color(Color32::from_rgb(80, 240, 140))
                         .strong(),
                 );
@@ -508,8 +508,8 @@ impl GestureStudioUi {
 
         // Search Bar & Clear
         ui.horizontal(|ui| {
-            ui.label("🔍 Search Actions:");
-            ui.add(egui::TextEdit::singleline(&mut self.action_search_query).hint_text("Search by name, key, or function..."));
+            ui.label("🔍 アクションを検索:");
+            ui.add(egui::TextEdit::singleline(&mut self.action_search_query).hint_text("名前、キー、機能で検索…"));
             if !self.action_search_query.is_empty() && ui.button("✕").clicked() {
                 self.action_search_query.clear();
             }
@@ -519,7 +519,7 @@ impl GestureStudioUi {
         // Category Filter Chips
         ui.horizontal_wrapped(|ui| {
             let is_all = self.selected_category.is_none();
-            if ui.selectable_label(is_all, "All Categories").clicked() {
+            if ui.selectable_label(is_all, "すべてのカテゴリ").clicked() {
                 self.selected_category = None;
             }
 
@@ -558,7 +558,7 @@ impl GestureStudioUi {
                 .collect();
 
             if filtered.is_empty() {
-                ui.label(egui::RichText::new("No matching actions found.").italics().color(Color32::from_gray(140)));
+                ui.label(egui::RichText::new("一致するアクションがありません。").italics().color(Color32::from_gray(140)));
             } else {
                 for entry in filtered {
                     let is_current = self.selected_action == entry.default_action
@@ -608,17 +608,17 @@ impl GestureStudioUi {
                                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                     if is_current {
                                         ui.label(
-                                            egui::RichText::new("✓ SELECTED")
+                                            egui::RichText::new("✓ 選択中")
                                                 .color(Color32::from_rgb(80, 255, 120))
                                                 .strong()
                                                 .small(),
                                         );
-                                    } else if ui.button("Select Action").clicked() {
+                                    } else if ui.button("アクションを選択").clicked() {
                                         self.selected_action = entry.default_action.clone();
                                         self.selected_action_name = entry.name.to_string();
                                         self.selected_action_desc = entry.description.to_string();
                                         self.selected_action_icon = entry.icon.to_string();
-                                        if self.rule_name == "New Gesture Action" {
+                                        if self.rule_name == "新しいジェスチャーアクション" {
                                             self.rule_name = entry.name.to_string();
                                         }
                                     }
@@ -633,9 +633,9 @@ impl GestureStudioUi {
 
     /// Step 2: Action-Specific Dynamic Parameters
     fn render_step_parameters(&mut self, ui: &mut Ui, config: &AppConfig) {
-        ui.label(egui::RichText::new("Step 2: Configure Action Parameters").strong().size(16.0));
+        ui.label(egui::RichText::new("ステップ2: アクションのパラメータを設定").strong().size(16.0));
         ui.label(
-            egui::RichText::new(format!("Fine-tune parameters for: {} {}", self.selected_action_icon, self.selected_action_name))
+            egui::RichText::new(format!("パラメータを調整: {} {}", self.selected_action_icon, self.selected_action_name))
                 .small()
                 .color(Color32::from_gray(150)),
         );
@@ -650,13 +650,13 @@ impl GestureStudioUi {
                     .corner_radius(CornerRadius::same(8))
                     .inner_margin(Margin::same(14))
                     .show(ui, |ui| {
-                        ui.label(egui::RichText::new("🔗 Website / URL Options").strong().color(Color32::WHITE));
+                        ui.label(egui::RichText::new("🔗 Webサイト / URLオプション").strong().color(Color32::WHITE));
                         ui.add_space(6.0);
 
                         // Pick from personal library if available
                         if !config.saved_websites.is_empty() {
                             ui.horizontal(|ui| {
-                                ui.label("Saved Website Shortcut:");
+                                ui.label("保存済みWebサイトのショートカット:");
                                 egui::ComboBox::from_id_salt("saved_site_picker")
                                     .selected_text(
                                         config
@@ -664,7 +664,7 @@ impl GestureStudioUi {
                                             .iter()
                                             .find(|s| s.url == self.url_input)
                                             .map(|s| format!("{} {}", s.icon, s.name))
-                                            .unwrap_or_else(|| "Custom URL / Link".into()),
+                                            .unwrap_or_else(|| "カスタムURL / リンク".into()),
                                     )
                                     .show_ui(ui, |ui| {
                                         for s in &config.saved_websites {
@@ -674,7 +674,7 @@ impl GestureStudioUi {
                                                 self.url_browser = s.browser.clone();
                                                 self.url_new_window = s.new_window;
                                                 self.url_private_mode = s.private_mode;
-                                                self.rule_name = format!("Open {}", s.name);
+                                                self.rule_name = format!("{}を開く", s.name);
                                             }
                                         }
                                     });
@@ -683,14 +683,14 @@ impl GestureStudioUi {
                         }
 
                         ui.horizontal(|ui| {
-                            ui.label("Website URL:");
+                            ui.label("WebサイトのURL:");
                             ui.add(
                                 egui::TextEdit::singleline(&mut self.url_input)
                                     .desired_width(ui.available_width() - 110.0)
                                     .hint_text("https://example.com"),
                             );
 
-                            if ui.button("🧪 Test URL").clicked() {
+                            if ui.button("🧪 URLをテスト").clicked() {
                                 actions::launch_url_in_browser(
                                     &self.url_input,
                                     &self.url_browser,
@@ -702,7 +702,7 @@ impl GestureStudioUi {
 
                         ui.add_space(6.0);
                         ui.horizontal(|ui| {
-                            ui.label("Web Browser:");
+                            ui.label("Webブラウザ:");
                             egui::ComboBox::from_id_salt("studio_url_browser_combo")
                                 .selected_text(&self.url_browser)
                                 .show_ui(ui, |ui| {
@@ -713,8 +713,8 @@ impl GestureStudioUi {
                                     }
                                 });
 
-                            ui.checkbox(&mut self.url_new_window, "Open in New Window");
-                            ui.checkbox(&mut self.url_private_mode, "Private / Incognito");
+                            ui.checkbox(&mut self.url_new_window, "新しいウィンドウで開く");
+                            ui.checkbox(&mut self.url_private_mode, "プライベート / シークレット");
                         });
                     });
             }
@@ -725,7 +725,7 @@ impl GestureStudioUi {
                     .corner_radius(CornerRadius::same(8))
                     .inner_margin(Margin::same(14))
                     .show(ui, |ui| {
-                        ui.label(egui::RichText::new("⌨ Key Combination Modifiers").strong().color(Color32::WHITE));
+                        ui.label(egui::RichText::new("⌨ キー組み合わせの修飾キー").strong().color(Color32::WHITE));
                         ui.add_space(6.0);
 
                         ui.horizontal(|ui| {
@@ -734,7 +734,7 @@ impl GestureStudioUi {
                             ui.checkbox(&mut self.combo_shift, "Shift");
                             ui.checkbox(&mut self.combo_win, "Win");
 
-                            ui.label("Key:");
+                            ui.label("キー:");
                             ui.add(egui::TextEdit::singleline(&mut self.combo_key).desired_width(60.0));
 
                             let preview = {
@@ -748,7 +748,7 @@ impl GestureStudioUi {
                             };
 
                             ui.label(
-                                egui::RichText::new(format!("Shortcut: {}", preview))
+                                egui::RichText::new(format!("ショートカット: {}", preview))
                                     .color(Color32::from_rgb(80, 240, 140))
                                     .strong(),
                             );
@@ -762,29 +762,29 @@ impl GestureStudioUi {
                     .corner_radius(CornerRadius::same(8))
                     .inner_margin(Margin::same(14))
                     .show(ui, |ui| {
-                        ui.label(egui::RichText::new("🚀 Application Path & Arguments").strong().color(Color32::WHITE));
+                        ui.label(egui::RichText::new("🚀 アプリのパスと引数").strong().color(Color32::WHITE));
                         ui.add_space(6.0);
 
                         ui.horizontal(|ui| {
-                            ui.label("App Path / Executable:");
+                            ui.label("アプリのパス / 実行ファイル:");
                             ui.add(
                                 egui::TextEdit::singleline(&mut self.app_path)
                                     .desired_width(ui.available_width() - 110.0)
-                                    .hint_text("e.g. notepad.exe, code, C:\\Apps\\App.exe"),
+                                    .hint_text("例: notepad.exe、code、C:\\Apps\\App.exe"),
                             );
 
-                            if ui.button("🧪 Test Launch").clicked() {
+                            if ui.button("🧪 起動をテスト").clicked() {
                                 let _ = actions::windows::send_input::open_target(&self.app_path);
                             }
                         });
 
                         ui.add_space(4.0);
                         ui.horizontal(|ui| {
-                            ui.label("Arguments (Optional):");
+                            ui.label("引数（任意）:");
                             ui.add(
                                 egui::TextEdit::singleline(&mut self.app_args)
                                     .desired_width(ui.available_width() - 20.0)
-                                    .hint_text("e.g. --new-window, my_file.txt"),
+                                    .hint_text("例: --new-window、my_file.txt"),
                             );
                         });
                     });
@@ -796,10 +796,10 @@ impl GestureStudioUi {
                     .corner_radius(CornerRadius::same(8))
                     .inner_margin(Margin::same(14))
                     .show(ui, |ui| {
-                        ui.label(egui::RichText::new("🔊 Set Volume Percentage").strong().color(Color32::WHITE));
+                        ui.label(egui::RichText::new("🔊 音量パーセントを設定").strong().color(Color32::WHITE));
                         ui.add_space(6.0);
                         ui.horizontal(|ui| {
-                            ui.label("Target Volume Level:");
+                            ui.label("目標の音量:");
                             ui.add(egui::Slider::new(&mut self.volume_pct, 0..=100).suffix("%"));
                         });
                     });
@@ -811,18 +811,18 @@ impl GestureStudioUi {
                     .corner_radius(CornerRadius::same(8))
                     .inner_margin(Margin::same(14))
                     .show(ui, |ui| {
-                        ui.label(egui::RichText::new("⚙ Custom Shell Command").strong().color(Color32::WHITE));
+                        ui.label(egui::RichText::new("⚙ カスタムシェルコマンド").strong().color(Color32::WHITE));
                         ui.label(
-                            egui::RichText::new("Notice: Only execute trusted commands. Arbitrary command execution is guarded.")
+                            egui::RichText::new("注意: 信頼できるコマンドだけを実行してください。任意のコマンド実行には制限がかかっています。")
                                 .small()
                                 .color(Color32::from_rgb(255, 180, 100)),
                         );
                         ui.add_space(6.0);
 
                         ui.horizontal(|ui| {
-                            ui.label("Command:");
+                            ui.label("コマンド:");
                             ui.add(egui::TextEdit::singleline(&mut self.command_input).desired_width(ui.available_width() - 110.0));
-                            if ui.button("🧪 Test").clicked() {
+                            if ui.button("🧪 テスト").clicked() {
                                 actions::dispatcher::execute_action(&ActionType::CustomCommand(self.command_input.clone()));
                             }
                         });
@@ -835,11 +835,11 @@ impl GestureStudioUi {
                     .corner_radius(CornerRadius::same(8))
                     .inner_margin(Margin::same(14))
                     .show(ui, |ui| {
-                        ui.label(egui::RichText::new("💡 HTTP Webhook Endpoint").strong().color(Color32::WHITE));
+                        ui.label(egui::RichText::new("💡 HTTP Webhookエンドポイント").strong().color(Color32::WHITE));
                         ui.add_space(6.0);
 
                         ui.horizontal(|ui| {
-                            ui.label("Method:");
+                            ui.label("メソッド:");
                             egui::ComboBox::from_id_salt("webhook_method_combo")
                                 .selected_text(&self.webhook_method)
                                 .show_ui(ui, |ui| {
@@ -854,7 +854,7 @@ impl GestureStudioUi {
                             ui.label("URL:");
                             ui.add(egui::TextEdit::singleline(&mut self.webhook_url).desired_width(ui.available_width() - 110.0));
 
-                            if ui.button("🧪 Test Webhook").clicked() {
+                            if ui.button("🧪 Webhookをテスト").clicked() {
                                 actions::dispatcher::execute_action(&ActionType::Webhook {
                                     url: self.webhook_url.clone(),
                                     method: self.webhook_method.clone(),
@@ -870,24 +870,24 @@ impl GestureStudioUi {
                     .corner_radius(CornerRadius::same(8))
                     .inner_margin(Margin::same(14))
                     .show(ui, |ui| {
-                        ui.label(egui::RichText::new("🔍 Two-Hand Pinch Zoom Engine").strong().color(Color32::WHITE));
+                        ui.label(egui::RichText::new("🔍 両手ピンチズームエンジン").strong().color(Color32::WHITE));
                         ui.label(
-                            egui::RichText::new("Choose which zoom system Windows should control when pulling hands apart or pushing them together:")
+                            egui::RichText::new("手を離したり近づけたりしたときにWindowsが操作するズーム方式を選択:")
                                 .small()
                                 .color(Color32::from_gray(160)),
                         );
                         ui.add_space(8.0);
 
                         ui.horizontal(|ui| {
-                            if ui.selectable_label(self.zoom_mode == actions::dispatcher::ZoomMode::Magnifier, "🖥 Windows Screen Magnifier (Win + / -)").clicked() {
+                            if ui.selectable_label(self.zoom_mode == actions::dispatcher::ZoomMode::Magnifier, "🖥 Windows画面拡大鏡（Win + / -）").clicked() {
                                 self.zoom_mode = actions::dispatcher::ZoomMode::Magnifier;
                                 self.selected_action = ActionType::ContinuousZoom { mode: self.zoom_mode };
                             }
-                            if ui.selectable_label(self.zoom_mode == actions::dispatcher::ZoomMode::Application, "🌐 App / Canvas Zoom (Ctrl + Wheel)").clicked() {
+                            if ui.selectable_label(self.zoom_mode == actions::dispatcher::ZoomMode::Application, "🌐 アプリ / キャンバスのズーム（Ctrl + ホイール）").clicked() {
                                 self.zoom_mode = actions::dispatcher::ZoomMode::Application;
                                 self.selected_action = ActionType::ContinuousZoom { mode: self.zoom_mode };
                             }
-                            if ui.selectable_label(self.zoom_mode == actions::dispatcher::ZoomMode::Both, "⚡ Both Screen & App").clicked() {
+                            if ui.selectable_label(self.zoom_mode == actions::dispatcher::ZoomMode::Both, "⚡ 画面とアプリの両方").clicked() {
                                 self.zoom_mode = actions::dispatcher::ZoomMode::Both;
                                 self.selected_action = ActionType::ContinuousZoom { mode: self.zoom_mode };
                             }
@@ -902,12 +902,12 @@ impl GestureStudioUi {
                     .inner_margin(Margin::same(16))
                     .show(ui, |ui| {
                         ui.label(
-                            egui::RichText::new("✓ No additional parameters required.")
+                            egui::RichText::new("✓ 追加のパラメータは不要です。")
                                 .strong()
                                 .color(Color32::from_rgb(120, 220, 160)),
                         );
                         ui.label(
-                            egui::RichText::new("This standard desktop action executes immediately with native Windows integration.")
+                            egui::RichText::new("この標準デスクトップアクションはWindows連携ですぐに実行されます。")
                                 .small()
                                 .color(Color32::from_gray(160)),
                         );
@@ -918,9 +918,9 @@ impl GestureStudioUi {
 
     /// Step 3: Hand and Orientation Selector
     fn render_step_hand(&mut self, ui: &mut Ui) {
-        ui.label(egui::RichText::new("Step 3: Select Hand & Orientation").strong().size(16.0));
+        ui.label(egui::RichText::new("ステップ3: 手と向きを選択").strong().size(16.0));
         ui.label(
-            egui::RichText::new("Specify which hand and palm facing triggers this action:")
+            egui::RichText::new("このアクションを発動する手と手のひらの向きを指定:")
                 .small()
                 .color(Color32::from_gray(150)),
         );
@@ -948,16 +948,16 @@ impl GestureStudioUi {
                 clicked
             };
 
-            if hand_card(ui, "🖐 Either Hand", "Any hand in frame", self.selected_hand == HandFilter::Any) {
+            if hand_card(ui, "🖐 どちらかの手", "画面内のどちらの手でも", self.selected_hand == HandFilter::Any) {
                 self.selected_hand = HandFilter::Any;
             }
-            if hand_card(ui, "🖐 Left Hand", "Left hand only", self.selected_hand == HandFilter::Left) {
+            if hand_card(ui, "🖐 左手", "左手のみ", self.selected_hand == HandFilter::Left) {
                 self.selected_hand = HandFilter::Left;
             }
-            if hand_card(ui, "🖐 Right Hand", "Right hand only", self.selected_hand == HandFilter::Right) {
+            if hand_card(ui, "🖐 右手", "右手のみ", self.selected_hand == HandFilter::Right) {
                 self.selected_hand = HandFilter::Right;
             }
-            if hand_card(ui, "🤲 Both Hands", "Both hands together", self.selected_hand == HandFilter::Both) {
+            if hand_card(ui, "🤲 両手", "両手を一緒に", self.selected_hand == HandFilter::Both) {
                 self.selected_hand = HandFilter::Both;
             }
         });
@@ -971,12 +971,12 @@ impl GestureStudioUi {
                 .inner_margin(Margin::same(10))
                 .show(ui, |ui| {
                     ui.label(
-                        egui::RichText::new("🤲 Dual-Hand Combinations & Continuous Motion Enabled")
+                        egui::RichText::new("🤲 両手の組み合わせと連続モーションが有効")
                             .color(Color32::from_rgb(140, 220, 255))
                             .strong(),
                     );
                     ui.label(
-                        egui::RichText::new("In Step 4, choose two-hand gestures such as 'Two-Hand Pinch Zoom', 'Both Open Palms', or mixed hand combinations (e.g. Left Fist + Right Point) to trigger actions or open applications.")
+                        egui::RichText::new("ステップ4で「両手ピンチズーム」や「両手パー」、左右の組み合わせ（例: 左グー＋右ポイント）などの両手ジェスチャーを選ぶと、アクションの発動やアプリの起動ができます。")
                             .small()
                             .color(Color32::from_gray(180)),
                     );
@@ -988,7 +988,7 @@ impl GestureStudioUi {
         ui.add_space(8.0);
 
         // Palm Orientation Selector
-        ui.label(egui::RichText::new("Palm Orientation:").strong());
+        ui.label(egui::RichText::new("手のひらの向き:").strong());
         ui.horizontal(|ui| {
             let orientations = [
                 PalmOrientation::Any,
@@ -1006,7 +1006,7 @@ impl GestureStudioUi {
         });
 
         ui.add_space(12.0);
-        ui.label(egui::RichText::new(format!("Minimum Confidence Threshold: {:.0}%", self.min_confidence * 100.0)).strong());
+        ui.label(egui::RichText::new(format!("最小信頼度しきい値: {:.0}%", self.min_confidence * 100.0)).strong());
         ui.add(egui::Slider::new(&mut self.min_confidence, 0.50..=0.95).step_by(0.01));
     }
 
@@ -1019,21 +1019,21 @@ impl GestureStudioUi {
         is_recording: bool,
         recording_progress: Option<f32>,
     ) {
-        ui.label(egui::RichText::new("Step 4: Select Trigger Gesture").strong().size(16.0));
+        ui.label(egui::RichText::new("ステップ4: トリガージェスチャーを選択").strong().size(16.0));
         ui.add_space(4.0);
 
         // Mode switch tabs
         ui.horizontal(|ui| {
-            if ui.selectable_label(self.gesture_tab == GestureModeTab::Library, "📚 Builtin & Custom Library").clicked() {
+            if ui.selectable_label(self.gesture_tab == GestureModeTab::Library, "📚 組み込み＆カスタムライブラリ").clicked() {
                 self.gesture_tab = GestureModeTab::Library;
             }
-            if ui.selectable_label(self.gesture_tab == GestureModeTab::RecordCustom, "🔴 Record New Custom Gesture").clicked() {
+            if ui.selectable_label(self.gesture_tab == GestureModeTab::RecordCustom, "🔴 新しいカスタムジェスチャーを録画").clicked() {
                 self.gesture_tab = GestureModeTab::RecordCustom;
             }
 
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.label(
-                    egui::RichText::new(format!("Selected Gesture: {}", self.selected_gesture_name))
+                    egui::RichText::new(format!("選択中のジェスチャー: {}", gestures::gesture_id_display_name(&self.selected_gesture_name)))
                         .color(Color32::from_rgb(80, 240, 140))
                         .strong(),
                 );
@@ -1045,22 +1045,22 @@ impl GestureStudioUi {
             GestureModeTab::Library => {
                 egui::ScrollArea::vertical().max_height(380.0).show(ui, |ui| {
                     if self.selected_hand == HandFilter::Both {
-                        ui.label(egui::RichText::new("🤲 Dual-Hand & Bimanual Gestures").strong().color(Color32::from_rgb(140, 220, 255)));
+                        ui.label(egui::RichText::new("🤲 両手ジェスチャー").strong().color(Color32::from_rgb(140, 220, 255)));
                         ui.add_space(4.0);
 
                         let bimanual_gestures = [
-                            ("BimanualPinchZoom", "🔍 Two-Hand Pinch (Pull to Zoom In / Push to Zoom Out)"),
-                            ("BothPinch", "🤏🤏 Both Hands Pinch"),
-                            ("BothOpenPalm", "🖐🖐 Both Hands Open Palm"),
-                            ("BothFist", "✊✊ Both Hands Fist"),
-                            ("BothPeace", "✌✌ Both Hands Peace Sign"),
-                            ("BothThumbsUp", "👍👍 Both Hands Thumbs Up"),
-                            ("BothPoint", "☝☝ Both Hands Pointing"),
-                            ("LeftFistRightPoint", "✊☝ Left Fist + Right Point"),
-                            ("LeftPointRightPinch", "☝🤏 Left Point + Right Pinch"),
-                            ("LeftOpenRightFist", "🖐✊ Left Open Palm + Right Fist"),
-                            ("LeftPeaceRightPeace", "✌✌ Left Peace + Right Peace"),
-                            ("LeftThumbsUpRightOpen", "👍🖐 Left Thumbs Up + Right Open Palm"),
+                            ("BimanualPinchZoom", "🔍 両手ピンチ（離すと拡大 / 近づけると縮小）"),
+                            ("BothPinch", "🤏🤏 両手ピンチ"),
+                            ("BothOpenPalm", "🖐🖐 両手パー"),
+                            ("BothFist", "✊✊ 両手グー"),
+                            ("BothPeace", "✌✌ 両手ピース"),
+                            ("BothThumbsUp", "👍👍 両手親指立て"),
+                            ("BothPoint", "☝☝ 両手ポイント"),
+                            ("LeftFistRightPoint", "✊☝ 左グー＋右ポイント"),
+                            ("LeftPointRightPinch", "☝🤏 左ポイント＋右ピンチ"),
+                            ("LeftOpenRightFist", "🖐✊ 左パー＋右グー"),
+                            ("LeftPeaceRightPeace", "✌✌ 左ピース＋右ピース"),
+                            ("LeftThumbsUpRightOpen", "👍🖐 左親指立て＋右パー"),
                         ];
 
                         ui.horizontal_wrapped(|ui| {
@@ -1076,23 +1076,23 @@ impl GestureStudioUi {
                         ui.add_space(10.0);
                     }
 
-                    ui.label(egui::RichText::new("Static Hand Poses").strong().color(Color32::WHITE));
+                    ui.label(egui::RichText::new("静的な手のポーズ").strong().color(Color32::WHITE));
                     ui.add_space(4.0);
 
                     // Static gestures grid
                     let static_gestures = [
-                        ("OpenPalm", "Open Palm 🖐"),
-                        ("Fist", "Closed Fist ✊"),
-                        ("Point", "Pointing ☝"),
-                        ("Pinch", "Pinch 🤏"),
-                        ("Peace", "Peace Sign ✌"),
-                        ("ThumbsUp", "Thumbs Up 👍"),
-                        ("ThumbsDown", "Thumbs Down 👎"),
-                        ("OkSign", "OK Sign 👌"),
-                        ("TwoFingers", "Two Fingers ✌"),
-                        ("ThreeFingers", "Three Fingers 🤟"),
-                        ("FourFingers", "Four Fingers 🖐"),
-                        ("ThumbPinky", "Thumb & Pinky 🤙"),
+                        ("OpenPalm", "パー 🖐"),
+                        ("Fist", "グー ✊"),
+                        ("Point", "ポイント ☝"),
+                        ("Pinch", "ピンチ 🤏"),
+                        ("Peace", "ピース ✌"),
+                        ("ThumbsUp", "親指立て 👍"),
+                        ("ThumbsDown", "親指下げ 👎"),
+                        ("OkSign", "OKサイン 👌"),
+                        ("TwoFingers", "2本指 ✌"),
+                        ("ThreeFingers", "3本指 🤟"),
+                        ("FourFingers", "4本指 🖐"),
+                        ("ThumbPinky", "親指と小指 🤙"),
                     ];
 
                     ui.horizontal_wrapped(|ui| {
@@ -1106,18 +1106,18 @@ impl GestureStudioUi {
                     });
 
                     ui.add_space(10.0);
-                    ui.label(egui::RichText::new("Dynamic Motion Gestures").strong().color(Color32::WHITE));
+                    ui.label(egui::RichText::new("動的モーションジェスチャー").strong().color(Color32::WHITE));
                     ui.add_space(4.0);
 
                     // Dynamic gestures
                     let dynamic_gestures = [
-                        ("SwipeLeft", "Swipe Left 👈"),
-                        ("SwipeRight", "Swipe Right 👉"),
-                        ("SwipeUp", "Swipe Up 👆"),
-                        ("SwipeDown", "Swipe Down 👇"),
-                        ("HandWave", "Hand Wave 👋"),
-                        ("MoveCloser", "Push Forward 🫸"),
-                        ("MoveFarther", "Pull Back 🫷"),
+                        ("SwipeLeft", "左スワイプ 👈"),
+                        ("SwipeRight", "右スワイプ 👉"),
+                        ("SwipeUp", "上スワイプ 👆"),
+                        ("SwipeDown", "下スワイプ 👇"),
+                        ("HandWave", "手を振る 👋"),
+                        ("MoveCloser", "前に押し出す 🫸"),
+                        ("MoveFarther", "手前に引く 🫷"),
                     ];
 
                     ui.horizontal_wrapped(|ui| {
@@ -1133,7 +1133,7 @@ impl GestureStudioUi {
                     // Custom gestures if any recorded
                     if !custom_templates.is_empty() {
                         ui.add_space(10.0);
-                        ui.label(egui::RichText::new("Custom Recorded Gestures").strong().color(Color32::WHITE));
+                        ui.label(egui::RichText::new("録画済みカスタムジェスチャー").strong().color(Color32::WHITE));
                         ui.add_space(4.0);
 
                         let mut to_delete_custom: Option<String> = None;
@@ -1147,7 +1147,7 @@ impl GestureStudioUi {
                                         self.selected_gesture_name = tmpl.name.clone();
                                         self.is_dynamic_gesture = false;
                                     }
-                                    if ui.small_button("🗑").on_hover_text(format!("Delete custom gesture '{}'", tmpl.name)).clicked() {
+                                    if ui.small_button("🗑").on_hover_text(format!("カスタムジェスチャー「{}」を削除", tmpl.name)).clicked() {
                                         to_delete_custom = Some(tmpl.name.clone());
                                     }
                                 });
@@ -1173,9 +1173,9 @@ impl GestureStudioUi {
                     .corner_radius(CornerRadius::same(8))
                     .inner_margin(Margin::same(14))
                     .show(ui, |ui| {
-                        ui.label(egui::RichText::new("🔴 Interactive Hand Pose Recording Studio").strong().color(Color32::WHITE));
+                        ui.label(egui::RichText::new("🔴 手のポーズ録画スタジオ").strong().color(Color32::WHITE));
                         ui.label(
-                            egui::RichText::new("Hold any unique static hand pose steady in front of the camera to record samples.")
+                            egui::RichText::new("独自の静的な手のポーズをカメラの前で保持してサンプルを録画します。")
                                 .small()
                                 .color(Color32::from_gray(160)),
                         );
@@ -1184,7 +1184,7 @@ impl GestureStudioUi {
                         if is_recording {
                             let progress = recording_progress.unwrap_or(0.0);
                             ui.label(
-                                egui::RichText::new("● RECORDING IN PROGRESS — Hold steady!")
+                                egui::RichText::new("● 録画中 — そのまま保持してください")
                                     .color(Color32::from_rgb(255, 100, 100))
                                     .strong(),
                             );
@@ -1202,19 +1202,19 @@ impl GestureStudioUi {
                             ui.painter().rect_filled(progress_rect, 2.0, Color32::from_rgb(255, 80, 80));
                             ui.add_space(14.0);
 
-                            if ui.button("✕ Cancel Recording").clicked() {
+                            if ui.button("✕ 録画をキャンセル").clicked() {
                                 let _ = tracker_control_tx.send(TrackerControl::CancelRecording);
                             }
                         } else {
                             ui.horizontal(|ui| {
-                                ui.label("Gesture Name:");
-                                ui.add(egui::TextEdit::singleline(&mut self.custom_rec_name).hint_text("e.g. RockPose, VulcanSalute"));
+                                ui.label("ジェスチャー名:");
+                                ui.add(egui::TextEdit::singleline(&mut self.custom_rec_name).hint_text("例: RockPose、VulcanSalute"));
                             });
                             ui.add_space(6.0);
 
                             if ui
                                 .add(
-                                    egui::Button::new("🔴 Start 1.5s Recording")
+                                    egui::Button::new("🔴 1.5秒の録画を開始")
                                         .fill(Color32::from_rgb(180, 40, 40))
                                         .corner_radius(CornerRadius::same(6)),
                                 )
@@ -1238,24 +1238,24 @@ impl GestureStudioUi {
 
     /// Step 5: Behavior and Context Conditions
     fn render_step_behavior(&mut self, ui: &mut Ui, config: &AppConfig) {
-        ui.label(egui::RichText::new("Step 5: Trigger Behavior & Activation Conditions").strong().size(16.0));
+        ui.label(egui::RichText::new("ステップ5: トリガーの動作と発動条件").strong().size(16.0));
         ui.add_space(8.0);
 
-        ui.label(egui::RichText::new("Trigger Mode:").strong());
+        ui.label(egui::RichText::new("トリガーモード:").strong());
         ui.horizontal(|ui| {
-            if ui.selectable_label(self.trigger_mode_type == 0, "Fire Once on Gesture").clicked() {
+            if ui.selectable_label(self.trigger_mode_type == 0, "ジェスチャーで1回だけ発動").clicked() {
                 self.trigger_mode_type = 0;
             }
-            if ui.selectable_label(self.trigger_mode_type == 1, "Repeat While Held").clicked() {
+            if ui.selectable_label(self.trigger_mode_type == 1, "長押し中は繰り返し").clicked() {
                 self.trigger_mode_type = 1;
             }
-            if ui.selectable_label(self.trigger_mode_type == 2, "Fire on Pose Release").clicked() {
+            if ui.selectable_label(self.trigger_mode_type == 2, "ポーズを離したときに発動").clicked() {
                 self.trigger_mode_type = 2;
             }
-            if ui.selectable_label(self.trigger_mode_type == 3, "Double Activation (Double-Tap)").clicked() {
+            if ui.selectable_label(self.trigger_mode_type == 3, "2回発動（ダブルタップ）").clicked() {
                 self.trigger_mode_type = 3;
             }
-            if ui.selectable_label(self.trigger_mode_type == 4, "Continuous Motion Control").clicked() {
+            if ui.selectable_label(self.trigger_mode_type == 4, "連続モーション操作").clicked() {
                 self.trigger_mode_type = 4;
             }
         });
@@ -1263,25 +1263,25 @@ impl GestureStudioUi {
         ui.add_space(6.0);
         if self.trigger_mode_type == 1 {
             ui.horizontal(|ui| {
-                ui.label(format!("Repeat Interval: {} ms", self.repeat_interval_ms));
+                ui.label(format!("繰り返し間隔: {} ms", self.repeat_interval_ms));
                 ui.add(egui::Slider::new(&mut self.repeat_interval_ms, 50..=1000).step_by(10.0));
             });
         }
         if self.trigger_mode_type == 3 {
             ui.horizontal(|ui| {
-                ui.label(format!("Double-Tap Window: {} ms", self.double_window_ms));
+                ui.label(format!("ダブルタップの受付時間: {} ms", self.double_window_ms));
                 ui.add(egui::Slider::new(&mut self.double_window_ms, 200..=1000).step_by(25.0));
             });
         }
 
         ui.add_space(8.0);
         ui.horizontal(|ui| {
-            ui.label(format!("Hold Duration Requirement: {} ms", self.hold_duration_ms));
+            ui.label(format!("必要な長押し時間: {} ms", self.hold_duration_ms));
             ui.add(egui::Slider::new(&mut self.hold_duration_ms, 0..=1500).step_by(50.0));
         });
 
         ui.horizontal(|ui| {
-            ui.label(format!("Cooldown Between Triggers: {} ms", self.cooldown_ms));
+            ui.label(format!("トリガー間のクールダウン: {} ms", self.cooldown_ms));
             ui.add(egui::Slider::new(&mut self.cooldown_ms, 50..=2000).step_by(25.0));
         });
 
@@ -1290,10 +1290,10 @@ impl GestureStudioUi {
         ui.add_space(6.0);
 
         // Feedback toggles
-        ui.label(egui::RichText::new("Feedback Options:").strong());
+        ui.label(egui::RichText::new("フィードバック設定:").strong());
         ui.horizontal(|ui| {
-            ui.checkbox(&mut self.sound_feedback, "🔊 Audible Beep / Audio Cue on Trigger");
-            ui.checkbox(&mut self.visual_feedback, "✨ Visual Toast Overlay on Camera View");
+            ui.checkbox(&mut self.sound_feedback, "🔊 発動時にビープ音 / 音声キュー");
+            ui.checkbox(&mut self.visual_feedback, "✨ カメラ映像にトースト表示");
         });
 
         ui.add_space(8.0);
@@ -1301,20 +1301,20 @@ impl GestureStudioUi {
         ui.add_space(6.0);
 
         // Profile & Application Condition
-        ui.label(egui::RichText::new("Context & Profile:").strong());
+        ui.label(egui::RichText::new("コンテキストとプロファイル:").strong());
         ui.horizontal(|ui| {
-            ui.label("Assigned Profile:");
+            ui.label("割り当てプロファイル:");
             let cur_prof_name = config
                 .profiles
                 .iter()
                 .find(|p| p.id == self.selected_profile_id)
                 .map(|p| format!("{} {}", p.icon, p.name))
-                .unwrap_or_else(|| "All Profiles (Always Active)".into());
+                .unwrap_or_else(|| "すべてのプロファイル（常に有効）".into());
 
             egui::ComboBox::from_id_salt("studio_profile_picker")
                 .selected_text(cur_prof_name)
                 .show_ui(ui, |ui| {
-                    if ui.selectable_label(self.selected_profile_id.is_empty(), "All Profiles (Always Active)").clicked() {
+                    if ui.selectable_label(self.selected_profile_id.is_empty(), "すべてのプロファイル（常に有効）").clicked() {
                         self.selected_profile_id.clear();
                     }
                     for p in &config.profiles {
@@ -1328,8 +1328,8 @@ impl GestureStudioUi {
 
         ui.add_space(4.0);
         ui.horizontal(|ui| {
-            ui.label("Window / App Filter (Optional):");
-            ui.add(egui::TextEdit::singleline(&mut self.app_condition).hint_text("e.g. chrome, code, spotify"));
+            ui.label("ウィンドウ / アプリフィルター（任意）:");
+            ui.add(egui::TextEdit::singleline(&mut self.app_condition).hint_text("例: chrome、code、spotify"));
         });
     }
 
@@ -1342,9 +1342,9 @@ impl GestureStudioUi {
     ) -> bool {
         let mut saved = false;
 
-        ui.label(egui::RichText::new("Step 6: Review & Live Testing").strong().size(16.0));
+        ui.label(egui::RichText::new("ステップ6: 確認とライブテスト").strong().size(16.0));
         ui.label(
-            egui::RichText::new("Verify your configuration and test gesture recognition live before saving:")
+            egui::RichText::new("保存前に設定を確認し、ジェスチャー認識をライブでテストしてください:")
                 .small()
                 .color(Color32::from_gray(150)),
         );
@@ -1352,7 +1352,7 @@ impl GestureStudioUi {
 
         // Rule Name edit
         ui.horizontal(|ui| {
-            ui.label(egui::RichText::new("Mapping Name:").strong());
+            ui.label(egui::RichText::new("マッピング名:").strong());
             ui.add(egui::TextEdit::singleline(&mut self.rule_name).desired_width(280.0));
         });
         ui.add_space(8.0);
@@ -1369,7 +1369,7 @@ impl GestureStudioUi {
                     ui.vertical(|ui| {
                         ui.label(egui::RichText::new(&self.rule_name).strong().size(16.0).color(Color32::WHITE));
                         let act = self.build_current_action();
-                        ui.label(egui::RichText::new(format!("Action: {}", act.display_name())).color(Color32::from_rgb(120, 200, 255)));
+                        ui.label(egui::RichText::new(format!("アクション: {}", act.display_name())).color(Color32::from_rgb(120, 200, 255)));
                     });
                 });
 
@@ -1378,21 +1378,21 @@ impl GestureStudioUi {
                 ui.add_space(8.0);
 
                 ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new("Gesture:").strong());
+                    ui.label(egui::RichText::new("ジェスチャー:").strong());
                     ui.label(
-                        egui::RichText::new(format!("{} ({})", self.selected_gesture_name, if self.is_dynamic_gesture { "Dynamic" } else { "Static" }))
+                        egui::RichText::new(format!("{} ({})", gestures::gesture_id_display_name(&self.selected_gesture_name), if self.is_dynamic_gesture { "動的" } else { "静的" }))
                             .color(Color32::from_rgb(80, 240, 140))
                             .strong(),
                     );
 
                     ui.add_space(16.0);
-                    ui.label(egui::RichText::new("Hand:").strong());
+                    ui.label(egui::RichText::new("手:").strong());
                     ui.label(egui::RichText::new(self.selected_hand.display_name()).color(Color32::WHITE));
 
                     ui.add_space(16.0);
-                    ui.label(egui::RichText::new("Profile:").strong());
+                    ui.label(egui::RichText::new("プロファイル:").strong());
                     let p_name = if self.selected_profile_id.is_empty() {
-                        "All Profiles"
+                        "すべてのプロファイル"
                     } else {
                         &self.selected_profile_id
                     };
@@ -1429,16 +1429,16 @@ impl GestureStudioUi {
             .inner_margin(Margin::same(12))
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new("🧪 Live Gesture Test:").strong().color(Color32::WHITE));
+                    ui.label(egui::RichText::new("🧪 ジェスチャーのライブテスト:").strong().color(Color32::WHITE));
                     if let Some(m) = live_match {
                         ui.label(
-                            egui::RichText::new(format!("● DETECTED! Match: {:.0}% (Held {}f)", m.confidence * 100.0, m.hold_frames))
+                            egui::RichText::new(format!("● 検出！一致率: {:.0}%（{}フレーム保持）", m.confidence * 100.0, m.hold_frames))
                                 .color(Color32::from_rgb(80, 255, 120))
                                 .strong(),
                         );
                     } else {
                         ui.label(
-                            egui::RichText::new("Hold pose in front of webcam to test live recognition...")
+                            egui::RichText::new("Webカメラの前でポーズを保持して認識をテスト…")
                                 .italics()
                                 .color(Color32::from_gray(140)),
                         );
@@ -1460,7 +1460,7 @@ impl GestureStudioUi {
         ui.add_space(8.0);
         if ui
             .add(
-                egui::Button::new("💾 Save This Mapping")
+                egui::Button::new("💾 このマッピングを保存")
                     .fill(Color32::from_rgb(30, 140, 70))
                     .corner_radius(CornerRadius::same(6)),
             )

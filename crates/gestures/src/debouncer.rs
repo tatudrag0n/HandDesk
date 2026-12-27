@@ -12,7 +12,7 @@ impl GestureId {
     pub fn display_name(&self) -> String {
         match self {
             GestureId::Builtin(b) => b.display_name().to_string(),
-            GestureId::Custom(name) => format!("Custom: {name}"),
+            GestureId::Custom(name) => format!("カスタム: {name}"),
         }
     }
 }

@@ -155,9 +155,9 @@ impl AstralAnimationSystem {
         // 1. Process Hand Skeletons & Emit Particles from Fingertips
         for (hand_idx, hand) in hand_frame.hands.iter().enumerate().take(2) {
             let gesture = detected_gestures.get(hand_idx).and_then(|g| g.as_ref());
-            let is_open_palm = gesture.map(|g| g.id.display_name() == "Open Palm").unwrap_or(false);
-            let is_pinch = gesture.map(|g| g.id.display_name() == "Pinch" || g.id.display_name() == "OkSign").unwrap_or(false);
-            let is_point = gesture.map(|g| g.id.display_name() == "Point").unwrap_or(false);
+            let is_open_palm = gesture.map(|g| g.id == gestures::GestureId::Builtin(gestures::BuiltinGesture::OpenPalm)).unwrap_or(false);
+            let is_pinch = gesture.map(|g| g.id == gestures::GestureId::Builtin(gestures::BuiltinGesture::Pinch) || g.id == gestures::GestureId::Builtin(gestures::BuiltinGesture::OkSign)).unwrap_or(false);
+            let is_point = gesture.map(|g| g.id == gestures::GestureId::Builtin(gestures::BuiltinGesture::Point)).unwrap_or(false);
 
             let screen_pts: Vec<Pos2> = hand.landmarks.iter().map(to_screen).collect();
             if screen_pts.len() < 21 {
@@ -611,7 +611,7 @@ impl AstralAnimationSystem {
 
     /// Subtle HUD watermark indicating that Astral Animation is actively streaming.
     fn draw_astral_banner(painter: &Painter, canvas_rect: Rect, theme: AstralTheme) {
-        let label = format!("✨ ASTRAL REELS FX • {}", theme.display_name());
+        let label = format!("✨ アストラルリールFX • {}", theme.display_name());
         let font_id = FontId::proportional(11.0);
         let galley = painter.layout_no_wrap(label, font_id, Color32::from_rgb(180, 240, 255));
 

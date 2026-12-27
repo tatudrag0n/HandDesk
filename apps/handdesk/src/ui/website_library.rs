@@ -78,7 +78,7 @@ impl WebsiteLibraryUi {
         let mut changed = false;
         let mut is_open = self.is_open;
 
-        egui::Window::new("🔗 Saved Website & URL Library")
+        egui::Window::new("🔗 保存済みウェブサイト＆URLライブラリ")
             .collapsible(false)
             .resizable(true)
             .min_width(720.0)
@@ -87,11 +87,11 @@ impl WebsiteLibraryUi {
             .open(&mut is_open)
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new("Personal Web Shortcuts").heading());
+                    ui.label(egui::RichText::new("個人用ウェブショートカット").heading());
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui
                             .add(
-                                egui::Button::new("➕ Add New Website")
+                                egui::Button::new("➕ ウェブサイトを追加")
                                     .fill(Color32::from_rgb(40, 110, 220))
                                     .corner_radius(CornerRadius::same(6)),
                             )
@@ -103,7 +103,7 @@ impl WebsiteLibraryUi {
                 });
 
                 ui.label(
-                    egui::RichText::new("Manage personal web links and shortcuts assignable to gestures.")
+                    egui::RichText::new("ジェスチャーに割り当てられる個人用ウェブリンクとショートカットを管理します。")
                         .small()
                         .color(Color32::from_gray(160)),
                 );
@@ -118,15 +118,15 @@ impl WebsiteLibraryUi {
                         .inner_margin(Margin::same(12))
                         .show(ui, |ui| {
                             let title = if self.is_creating_new {
-                                "➕ Add New Website Shortcut"
+                                "➕ ウェブサイトショートカットを追加"
                             } else {
-                                "✏ Edit Website Shortcut"
+                                "✏ ウェブサイトショートカットを編集"
                             };
                             ui.label(egui::RichText::new(title).strong().color(Color32::WHITE));
                             ui.add_space(6.0);
 
                             ui.horizontal(|ui| {
-                                ui.label("Icon:");
+                                ui.label("アイコン：");
                                 egui::ComboBox::from_id_salt("form_icon_picker")
                                     .selected_text(&self.form_icon)
                                     .show_ui(ui, |ui| {
@@ -137,15 +137,15 @@ impl WebsiteLibraryUi {
                                         }
                                     });
 
-                                ui.label("Name:");
-                                ui.add(egui::TextEdit::singleline(&mut self.form_name).hint_text("e.g. YouTube, Spotify"));
+                                ui.label("名前：");
+                                ui.add(egui::TextEdit::singleline(&mut self.form_name).hint_text("例：YouTube、Spotify"));
 
-                                ui.label("Category:");
+                                ui.label("カテゴリ：");
                                 egui::ComboBox::from_id_salt("form_cat_picker")
-                                    .selected_text(&self.form_category)
+                                    .selected_text(category_label(&self.form_category))
                                     .show_ui(ui, |ui| {
                                         for cat in &["General", "Entertainment", "Productivity", "Development", "AI", "Social", "News", "Shopping"] {
-                                            if ui.selectable_label(self.form_category == *cat, *cat).clicked() {
+                                            if ui.selectable_label(self.form_category == *cat, category_label(cat)).clicked() {
                                                 self.form_category = cat.to_string();
                                             }
                                         }
@@ -154,14 +154,14 @@ impl WebsiteLibraryUi {
 
                             ui.add_space(4.0);
                             ui.horizontal(|ui| {
-                                ui.label("Website URL:");
+                                ui.label("ウェブサイトURL：");
                                 ui.add(
                                     egui::TextEdit::singleline(&mut self.form_url)
                                         .desired_width(ui.available_width() - 120.0)
                                         .hint_text("https://example.com"),
                                 );
 
-                                if ui.button("🧪 Test Link").clicked() {
+                                if ui.button("🧪 リンクをテスト").clicked() {
                                     actions::launch_url_in_browser(
                                         &self.form_url,
                                         &self.form_browser,
@@ -173,25 +173,25 @@ impl WebsiteLibraryUi {
 
                             ui.add_space(4.0);
                             ui.horizontal(|ui| {
-                                ui.label("Browser:");
+                                ui.label("ブラウザ：");
                                 egui::ComboBox::from_id_salt("form_browser_picker")
-                                    .selected_text(&self.form_browser)
+                                    .selected_text(browser_label(&self.form_browser))
                                     .show_ui(ui, |ui| {
                                         for b in &["Default", "Chrome", "Edge", "Firefox", "Brave"] {
-                                            if ui.selectable_label(self.form_browser == *b, *b).clicked() {
+                                            if ui.selectable_label(self.form_browser == *b, browser_label(b)).clicked() {
                                                 self.form_browser = b.to_string();
                                             }
                                         }
                                     });
 
-                                ui.checkbox(&mut self.form_new_window, "New Window");
-                                ui.checkbox(&mut self.form_private_mode, "Private / Incognito");
+                                ui.checkbox(&mut self.form_new_window, "新しいウィンドウ");
+                                ui.checkbox(&mut self.form_private_mode, "プライベート／シークレット");
                             });
 
                             ui.add_space(4.0);
                             ui.horizontal(|ui| {
-                                ui.label("Description:");
-                                ui.add(egui::TextEdit::singleline(&mut self.form_description).hint_text("Optional notes"));
+                                ui.label("説明：");
+                                ui.add(egui::TextEdit::singleline(&mut self.form_description).hint_text("任意のメモ"));
                             });
 
                             if let Some(err) = &self.form_error {
@@ -201,14 +201,14 @@ impl WebsiteLibraryUi {
 
                             ui.add_space(8.0);
                             ui.horizontal(|ui| {
-                                if ui.add(egui::Button::new("💾 Save Website").fill(Color32::from_rgb(30, 140, 70))).clicked() {
+                                if ui.add(egui::Button::new("💾 ウェブサイトを保存").fill(Color32::from_rgb(30, 140, 70))).clicked() {
                                     let clean_name = self.form_name.trim();
                                     let clean_url = self.form_url.trim();
 
                                     if clean_name.is_empty() {
-                                        self.form_error = Some("Website name cannot be empty.".into());
+                                        self.form_error = Some("ウェブサイト名を空にできません。".into());
                                     } else if clean_url.is_empty() || clean_url == "https://" {
-                                        self.form_error = Some("Please enter a valid website URL.".into());
+                                        self.form_error = Some("有効なウェブサイトURLを入力してください。".into());
                                     } else {
                                         let normalized_url = if clean_url.starts_with("http://") || clean_url.starts_with("https://") {
                                             clean_url.to_string()
@@ -252,7 +252,7 @@ impl WebsiteLibraryUi {
                                     }
                                 }
 
-                                if ui.button("Cancel").clicked() {
+                                if ui.button("キャンセル").clicked() {
                                     self.is_creating_new = false;
                                     self.editing_website = None;
                                     self.form_error = None;
@@ -264,14 +264,14 @@ impl WebsiteLibraryUi {
 
                 // Filter & Search Bar
                 ui.horizontal(|ui| {
-                    ui.label("Search:");
-                    ui.add(egui::TextEdit::singleline(&mut self.search_query).hint_text("Search websites..."));
+                    ui.label("検索：");
+                    ui.add(egui::TextEdit::singleline(&mut self.search_query).hint_text("ウェブサイトを検索..."));
 
-                    ui.label("Category:");
+                    ui.label("カテゴリ：");
                     let cats = ["All", "General", "Entertainment", "Productivity", "Development", "AI", "Social"];
                     for c in cats {
                         let is_sel = self.selected_category == c;
-                        if ui.selectable_label(is_sel, c).clicked() {
+                        if ui.selectable_label(is_sel, category_label(c)).clicked() {
                             self.selected_category = c.to_string();
                         }
                     }
@@ -313,7 +313,7 @@ impl WebsiteLibraryUi {
                                         ui.horizontal(|ui| {
                                             ui.label(egui::RichText::new(&site.name).strong().color(Color32::WHITE));
                                             ui.label(
-                                                egui::RichText::new(format!("[{}]", site.category))
+                                                egui::RichText::new(format!("[{}]", category_label(&site.category)))
                                                     .small()
                                                     .color(Color32::from_rgb(120, 180, 240)),
                                             );
@@ -334,22 +334,22 @@ impl WebsiteLibraryUi {
                                     });
 
                                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                        if ui.button("🗑").on_hover_text("Delete website").clicked() {
+                                        if ui.button("🗑").on_hover_text("ウェブサイトを削除").clicked() {
                                             to_delete = Some(site.id.clone());
                                         }
-                                        if ui.button("📋").on_hover_text("Duplicate website").clicked() {
+                                        if ui.button("📋").on_hover_text("ウェブサイトを複製").clicked() {
                                             to_duplicate = Some(site.clone());
                                         }
-                                        if ui.button("✏ Edit").clicked() {
+                                        if ui.button("✏ 編集").clicked() {
                                             to_edit = Some(site.clone());
                                         }
                                         if ui
                                             .add(
-                                                egui::Button::new("🚀 Open")
+                                                egui::Button::new("🚀 開く")
                                                     .fill(Color32::from_rgb(35, 75, 125))
                                                     .corner_radius(CornerRadius::same(4)),
                                             )
-                                            .on_hover_text("Test open website in browser")
+                                            .on_hover_text("ブラウザでウェブサイトを開いてテスト")
                                             .clicked()
                                         {
                                             actions::launch_url_in_browser(
@@ -373,7 +373,7 @@ impl WebsiteLibraryUi {
                     if let Some(dup) = to_duplicate {
                         let mut copy = dup;
                         copy.id = format!("site_{}", std::time::Instant::now().elapsed().as_nanos());
-                        copy.name = format!("{} (Copy)", copy.name);
+                        copy.name = format!("{}（コピー）", copy.name);
                         copy.display_name = copy.name.clone();
                         config.saved_websites.push(copy);
                         changed = true;
@@ -386,5 +386,28 @@ impl WebsiteLibraryUi {
 
         self.is_open = is_open;
         changed
+    }
+}
+
+/// Display label for a stored website category value (values stay English keys).
+fn category_label(category: &str) -> &str {
+    match category {
+        "All" => "すべて",
+        "General" => "全般",
+        "Entertainment" => "エンターテインメント",
+        "Productivity" => "生産性",
+        "Development" => "開発",
+        "Social" => "ソーシャル",
+        "News" => "ニュース",
+        "Shopping" => "ショッピング",
+        other => other,
+    }
+}
+
+/// Display label for a stored browser value (values stay English keys).
+fn browser_label(browser: &str) -> &str {
+    match browser {
+        "Default" => "既定のブラウザ",
+        other => other,
     }
 }

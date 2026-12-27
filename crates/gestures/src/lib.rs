@@ -9,7 +9,7 @@ pub mod features;
 pub mod motion;
 
 pub use bimanual::{matches_bimanual_rule, BimanualMotionState, BimanualMotionTracker};
-pub use classifier::{classify_builtin_gesture, BuiltinGesture};
+pub use classifier::{classify_builtin_gesture, gesture_id_display_name, BuiltinGesture};
 pub use custom::{compute_template_similarity, match_custom_gestures, CustomGestureTemplate, GestureRecorder};
 pub use debouncer::{DetectedGesture, GestureDebouncer, GestureId};
 pub use dynamic::DynamicGestureTracker;

@@ -130,8 +130,8 @@ impl HandDeskApp {
             if let Some(tray) = &self.tray {
                 tray.update_status(true, true);
                 tray.show_notification(
-                    "HandDesk Deep Sleep (0% GPU)",
-                    "Camera powered down and neural models suspended for gaming.",
+                    "HandDesk ディープスリープ（GPU 0%）",
+                    "カメラの電源を切り、ニューラルモデルを停止しました。ゲーム用モードです。",
                 );
             }
         } else {
@@ -163,8 +163,8 @@ impl eframe::App for HandDeskApp {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
                 if let Some(tray) = &self.tray {
                     tray.show_notification(
-                        "HandDesk Minimized to System Tray",
-                        "Gestures continue running in background. Right-click tray icon to manage or exit.",
+                        "HandDeskをシステムトレイに最小化しました",
+                        "ジェスチャーはバックグラウンドで動作し続けます。トレイアイコンを右クリックして管理・終了できます。",
                     );
                 }
             }
@@ -265,7 +265,7 @@ impl eframe::App for HandDeskApp {
                             .strong(),
                     );
                     ui.label(
-                        egui::RichText::new("v0.5.0 (Gesture Studio & Control)")
+                        egui::RichText::new("v0.5.0（ジェスチャースタジオ＆コントロール）")
                             .color(Color32::from_gray(140))
                             .small(),
                     );
@@ -276,14 +276,14 @@ impl eframe::App for HandDeskApp {
                     if ui
                         .add(
                             egui::Button::new(
-                                egui::RichText::new("➕ Add Gesture / Studio")
+                                egui::RichText::new("➕ ジェスチャーを追加／スタジオ")
                                     .color(Color32::WHITE)
                                     .strong(),
                             )
                             .fill(Color32::from_rgb(30, 110, 220))
                             .corner_radius(CornerRadius::same(6)),
                         )
-                        .on_hover_text("Open 6-step Gesture Mapping & Configuration Studio wizard")
+                        .on_hover_text("6ステップのジェスチャー割り当て・設定スタジオウィザードを開く")
                         .clicked()
                     {
                         self.studio.open_create(&self.config.active_profile);
@@ -292,11 +292,11 @@ impl eframe::App for HandDeskApp {
                     // Website Shortcuts Quick Button
                     if ui
                         .add(
-                            egui::Button::new("🔗 Websites")
+                            egui::Button::new("🔗 ウェブサイト")
                                 .fill(Color32::from_rgb(45, 55, 75))
                                 .corner_radius(CornerRadius::same(6)),
                         )
-                        .on_hover_text("Manage custom website shortcuts and URLs")
+                        .on_hover_text("カスタムウェブサイトのショートカットとURLを管理")
                         .clicked()
                     {
                         self.website_library.is_open = true;
@@ -305,11 +305,11 @@ impl eframe::App for HandDeskApp {
                     // ✨ Astral Animation Checkbox (Instagram Reels effect)
                     ui.add_space(4.0);
                     let mut astral_active = self.config.enable_astral_animation;
-                    let astral_text = egui::RichText::new("✨ Astral FX")
+                    let astral_text = egui::RichText::new("✨ アストラルFX")
                         .color(if astral_active { Color32::from_rgb(140, 240, 255) } else { Color32::from_gray(180) })
                         .strong();
                     if ui.checkbox(&mut astral_active, astral_text)
-                        .on_hover_text("Toggle Instagram Reel-style astral animation: glowing stardust particle trails, sacred palm mandalas, and fingertip energy")
+                        .on_hover_text("Instagramリール風アストラルアニメーションの切り替え：光る星屑のパーティクル軌跡、神聖な手のひらの曼荼羅、指先のエネルギー")
                         .changed()
                     {
                         self.config.enable_astral_animation = astral_active;
@@ -319,11 +319,11 @@ impl eframe::App for HandDeskApp {
 
                     // Small Switch: Gestures Active / Paused
                     let pause_btn_text = if self.is_paused {
-                        egui::RichText::new("⏸ Paused — click to enable gestures")
+                        egui::RichText::new("⏸ 一時停止中 — クリックでジェスチャーを有効化")
                             .color(Color32::from_rgb(255, 205, 80))
                             .strong()
                     } else {
-                        egui::RichText::new("▶ Gestures Active")
+                        egui::RichText::new("▶ ジェスチャー動作中")
                             .color(Color32::from_rgb(90, 240, 140))
                             .strong()
                     };
@@ -333,7 +333,7 @@ impl eframe::App for HandDeskApp {
                                 .fill(if self.is_paused { Color32::from_rgb(60, 45, 20) } else { Color32::from_rgb(20, 50, 35) })
                                 .corner_radius(CornerRadius::same(6)),
                         )
-                        .on_hover_text("Gesture control starts paused. Click to enable/disable.")
+                        .on_hover_text("ジェスチャー操作は一時停止状態で始まります。クリックで有効／無効を切り替えます。")
                         .clicked()
                     {
                         self.toggle_pause();
@@ -341,11 +341,11 @@ impl eframe::App for HandDeskApp {
 
                     // Absolute Switch: Deep Sleep (0% GPU / Game Mode)
                     let sleep_btn_text = if self.is_deep_sleep {
-                        egui::RichText::new("💤 Deep Sleep: ON (0% GPU)")
+                        egui::RichText::new("💤 ディープスリープ：オン（GPU 0%）")
                             .color(Color32::from_rgb(255, 110, 110))
                             .strong()
                     } else {
-                        egui::RichText::new("💤 Deep Sleep")
+                        egui::RichText::new("💤 ディープスリープ")
                             .color(Color32::from_gray(190))
                     };
                     if ui
@@ -354,7 +354,7 @@ impl eframe::App for HandDeskApp {
                                 .fill(if self.is_deep_sleep { Color32::from_rgb(70, 20, 20) } else { Color32::from_rgb(38, 42, 54) })
                                 .corner_radius(CornerRadius::same(6)),
                         )
-                        .on_hover_text("Absolute Switch: Power down camera hardware & neural networks completely (0% GPU) for gaming")
+                        .on_hover_text("完全停止スイッチ：カメラハードウェアとニューラルネットワークを完全に停止（GPU 0%）してゲームに集中")
                         .clicked()
                     {
                         self.toggle_deep_sleep();
@@ -363,7 +363,7 @@ impl eframe::App for HandDeskApp {
                     ui.add_space(4.0);
 
                     // Profile Selector Pill
-                    ui.label(egui::RichText::new("Profile:").small().color(Color32::from_gray(160)));
+                    ui.label(egui::RichText::new("プロファイル：").small().color(Color32::from_gray(160)));
                     let active_prof_text = self
                         .config
                         .profiles
@@ -389,9 +389,9 @@ impl eframe::App for HandDeskApp {
 
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let toggle_text = if self.settings.is_open {
-                            "Hide Controls ✕"
+                            "コントロールを非表示 ✕"
                         } else {
-                            "⚙ Controls & Gestures"
+                            "⚙ コントロール＆ジェスチャー"
                         };
                         if ui.button(toggle_text).clicked() {
                             self.settings.is_open = !self.settings.is_open;
@@ -401,21 +401,21 @@ impl eframe::App for HandDeskApp {
                         match &self.camera_status {
                             CameraStatus::Streaming { width, height, fps } => {
                                 ui.label(
-                                    egui::RichText::new(format!("● Live {}x{} @ {}fps", width, height, fps))
+                                    egui::RichText::new(format!("● ライブ {}x{} @ {}fps", width, height, fps))
                                         .color(Color32::from_rgb(80, 240, 120))
                                         .small(),
                                 );
                             }
                             CameraStatus::Starting => {
                                 ui.label(
-                                    egui::RichText::new("◌ Connecting...")
+                                    egui::RichText::new("◌ 接続中...")
                                         .color(Color32::from_rgb(250, 200, 60))
                                         .small(),
                                 );
                             }
                             CameraStatus::Error(err) => {
                                 ui.label(
-                                    egui::RichText::new(format!("⚠ Camera: {}", err))
+                                    egui::RichText::new(format!("⚠ カメラ：{}", err))
                                         .color(Color32::from_rgb(250, 80, 80))
                                         .small(),
                                 );
@@ -478,25 +478,25 @@ impl eframe::App for HandDeskApp {
                             .show(ui, |ui| {
                                 ui.vertical_centered(|ui| {
                                     ui.heading(
-                                        egui::RichText::new("💤 Deep Sleep / Game Mode (0% GPU)")
+                                        egui::RichText::new("💤 ディープスリープ／ゲームモード（GPU 0%）")
                                             .color(Color32::from_rgb(130, 190, 255))
                                             .size(24.0)
                                             .strong(),
                                     );
                                     ui.add_space(10.0);
                                     ui.label(
-                                        egui::RichText::new("Webcam hardware is released and ONNX vision inference is suspended.")
+                                        egui::RichText::new("ウェブカメラは解放され、ONNX視覚推論は停止しています。")
                                             .color(Color32::from_gray(210)),
                                     );
                                     ui.label(
-                                        egui::RichText::new("100% of GPU & CPU processing power is reserved for games and heavy workloads.")
+                                        egui::RichText::new("GPUとCPUの処理能力を100%ゲームや重い作業に使えます。")
                                             .color(Color32::from_rgb(100, 240, 160)),
                                     );
                                     ui.add_space(20.0);
                                     if ui
                                         .add(
                                             egui::Button::new(
-                                                egui::RichText::new("⚡ Wake Up HandDesk")
+                                                egui::RichText::new("⚡ HandDeskを復帰")
                                                     .color(Color32::WHITE)
                                                     .size(16.0)
                                                     .strong(),
@@ -511,7 +511,7 @@ impl eframe::App for HandDeskApp {
                                     }
                                     ui.add_space(10.0);
                                     ui.label(
-                                        egui::RichText::new("Tip: You can also wake up by right-clicking the system tray icon.")
+                                        egui::RichText::new("ヒント：システムトレイアイコンを右クリックしても復帰できます。")
                                             .color(Color32::from_gray(140))
                                             .small(),
                                     );
@@ -528,7 +528,7 @@ impl eframe::App for HandDeskApp {
                             .show(ui, |ui| {
                                 ui.vertical_centered(|ui| {
                                     ui.heading(
-                                        egui::RichText::new("📷 Camera Unavailable")
+                                        egui::RichText::new("📷 カメラを利用できません")
                                             .color(Color32::from_rgb(255, 100, 100)),
                                     );
                                     ui.add_space(8.0);
@@ -537,9 +537,9 @@ impl eframe::App for HandDeskApp {
                                             .color(Color32::from_gray(200)),
                                     );
                                     ui.add_space(14.0);
-                                    ui.label("Ensure your webcam is plugged in and not in use by another app.");
+                                    ui.label("ウェブカメラが接続され、他のアプリで使用されていないか確認してください。");
                                     ui.add_space(8.0);
-                                    if ui.button("⟳ Retry Camera Connection").clicked() {
+                                    if ui.button("⟳ カメラ接続を再試行").clicked() {
                                         let _ = self.pipeline.control_tx.send(CameraControl::Reconfigure(CameraConfig {
                                             device_index: self.config.camera_index,
                                             width: self.config.width,
@@ -590,15 +590,15 @@ impl eframe::App for HandDeskApp {
                                     .show(ui, |ui| {
                                         ui.horizontal(|ui| {
                                             ui.label(
-                                                egui::RichText::new("⏸ Gestures Paused")
+                                                egui::RichText::new("⏸ ジェスチャー一時停止中")
                                                     .color(Color32::from_rgb(255, 210, 90))
                                                     .strong(),
                                             );
                                             ui.label(
-                                                egui::RichText::new("• Double-clap 👏 to resume")
+                                                egui::RichText::new("• ダブルクラップ 👏 で再開")
                                                     .color(Color32::from_gray(210)),
                                             );
-                                            if ui.small_button("▶ Resume").clicked() {
+                                            if ui.small_button("▶ 再開").clicked() {
                                                 self.set_paused(false);
                                             }
                                         });

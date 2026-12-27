@@ -38,8 +38,8 @@ pub enum Handedness {
 impl Handedness {
     pub fn label(&self) -> &'static str {
         match self {
-            Handedness::Left => "Left",
-            Handedness::Right => "Right",
+            Handedness::Left => "左",
+            Handedness::Right => "右",
         }
     }
 }

@@ -139,13 +139,13 @@ impl CanvasRenderer {
             let (stroke_color, badge_text, badge_color) = if cursor_engaged {
                 (
                     Color32::from_rgb(80, 255, 120),
-                    "● CURSOR ENGAGED",
+                    "● カーソル操作中",
                     Color32::from_rgb(80, 255, 120),
                 )
             } else {
                 (
                     Color32::from_rgba_premultiplied(120, 160, 220, 80),
-                    "◌ Active Interaction Box",
+                    "◌ 操作範囲ボックス",
                     Color32::from_gray(160),
                 )
             };
@@ -230,11 +230,11 @@ impl CanvasRenderer {
 
                 // Dynamic HUD Zoom Status Badge at midpoint
                 let (badge_text, text_color) = if bimanual_state.zoom_ticks > 0 {
-                    ("🔍 ZOOM IN (PULLING APART)", Color32::from_rgb(100, 255, 160))
+                    ("🔍 ズームイン（手を離す）", Color32::from_rgb(100, 255, 160))
                 } else if bimanual_state.zoom_ticks < 0 {
-                    ("🔍 ZOOM OUT (PUSHING TOGETHER)", Color32::from_rgb(255, 200, 100))
+                    ("🔍 ズームアウト（手を近づける）", Color32::from_rgb(255, 200, 100))
                 } else {
-                    ("🔍 TWO-HAND PINCH ZOOM", Color32::from_rgb(220, 240, 255))
+                    ("🔍 両手ピンチズーム", Color32::from_rgb(220, 240, 255))
                 };
 
                 let font_id = FontId::proportional(13.0);
@@ -254,7 +254,7 @@ impl CanvasRenderer {
             }
         } else if let Some(combo) = &bimanual_state.detected_bimanual_gesture {
             // Draw dual-hand combo banner
-            let combo_label = format!("🤲 DUAL-HAND COMBO: {}", combo);
+            let combo_label = format!("🤲 両手コンボ：{}", gestures::gesture_id_display_name(combo));
             let font_id = FontId::proportional(12.0);
             let galley = painter.layout_no_wrap(combo_label, font_id, Color32::from_rgb(180, 240, 255));
             let badge_pos = Pos2::new(rect.center().x, rect.min.y + 68.0);
@@ -296,7 +296,7 @@ impl CanvasRenderer {
             painter.text(
                 text_pos,
                 Align2::LEFT_CENTER,
-                "● RECORDING GESTURE — Hold hand pose steady in frame...",
+                "● ジェスチャーを記録中 — 手のポーズをフレーム内で静止してください...",
                 FontId::proportional(14.0),
                 Color32::from_rgb(255, 200, 200),
             );
@@ -320,7 +320,7 @@ impl CanvasRenderer {
             let elapsed = time.elapsed().as_secs_f32();
             if elapsed < 2.0 {
                 let alpha = ((2.0 - elapsed) / 0.5).clamp(0.0, 1.0);
-                let toast_text = format!("⚡ Triggered: {}  ({})", latest.action.display_name(), latest.gesture_name);
+                let toast_text = format!("⚡ 実行：{}  （{}）", latest.action.display_name(), gestures::gesture_id_display_name(&latest.gesture_name));
                 let font_id = FontId::proportional(14.0);
                 let galley = painter.layout_no_wrap(toast_text, font_id, Color32::WHITE);
                 let toast_pos = Pos2::new(rect.center().x, rect.min.y + 24.0);

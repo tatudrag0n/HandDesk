@@ -79,10 +79,10 @@ impl Default for AstralTheme {
 impl AstralTheme {
     pub fn display_name(&self) -> &'static str {
         match self {
-            Self::CosmicNebula => "Cosmic Nebula (Cyan / Violet)",
-            Self::EldritchMagic => "Eldritch Sorcery (Dr. Strange Gold)",
-            Self::CyberNeon => "Cyberpunk Neon (Pink / Cyan)",
-            Self::CelestialAurora => "Celestial Aurora (Emerald / Teal)",
+            Self::CosmicNebula => "コズミック星雲（シアン／バイオレット）",
+            Self::EldritchMagic => "エルドリッチ魔術（ドクター・ストレンジのゴールド）",
+            Self::CyberNeon => "サイバーパンク・ネオン（ピンク／シアン）",
+            Self::CelestialAurora => "天空のオーロラ（エメラルド／ティール）",
         }
     }
 }
@@ -119,7 +119,7 @@ pub fn default_saved_websites() -> Vec<SavedWebsite> {
             display_name: "YouTube".into(),
             url: "https://www.youtube.com".into(),
             icon: "▶".into(),
-            description: "Online video streaming and music".into(),
+            description: "オンライン動画配信と音楽".into(),
             category: "Entertainment".into(),
             browser: "Default".into(),
             new_window: false,
@@ -131,7 +131,7 @@ pub fn default_saved_websites() -> Vec<SavedWebsite> {
             display_name: "Spotify Web".into(),
             url: "https://open.spotify.com".into(),
             icon: "🎵".into(),
-            description: "Music, playlists, and podcasts".into(),
+            description: "音楽、プレイリスト、ポッドキャスト".into(),
             category: "Entertainment".into(),
             browser: "Default".into(),
             new_window: false,
@@ -143,7 +143,7 @@ pub fn default_saved_websites() -> Vec<SavedWebsite> {
             display_name: "ChatGPT".into(),
             url: "https://chatgpt.com".into(),
             icon: "🤖".into(),
-            description: "AI conversational assistant".into(),
+            description: "AI会話アシスタント".into(),
             category: "AI".into(),
             browser: "Default".into(),
             new_window: false,
@@ -155,7 +155,7 @@ pub fn default_saved_websites() -> Vec<SavedWebsite> {
             display_name: "Google Mail".into(),
             url: "https://mail.google.com".into(),
             icon: "📧".into(),
-            description: "Personal and work email".into(),
+            description: "個人用・仕事用メール".into(),
             category: "Productivity".into(),
             browser: "Default".into(),
             new_window: false,
@@ -167,7 +167,7 @@ pub fn default_saved_websites() -> Vec<SavedWebsite> {
             display_name: "GitHub".into(),
             url: "https://github.com".into(),
             icon: "💻".into(),
-            description: "Code repositories and version control".into(),
+            description: "コードリポジトリとバージョン管理".into(),
             category: "Development".into(),
             browser: "Default".into(),
             new_window: false,
@@ -175,11 +175,11 @@ pub fn default_saved_websites() -> Vec<SavedWebsite> {
         },
         SavedWebsite {
             id: "google_01".into(),
-            name: "Google Search".into(),
+            name: "Google検索".into(),
             display_name: "Google".into(),
             url: "https://www.google.com".into(),
             icon: "🔍".into(),
-            description: "Search engine".into(),
+            description: "検索エンジン".into(),
             category: "Productivity".into(),
             browser: "Default".into(),
             new_window: false,
@@ -191,7 +191,7 @@ pub fn default_saved_websites() -> Vec<SavedWebsite> {
             display_name: "Reddit".into(),
             url: "https://www.reddit.com".into(),
             icon: "🌐".into(),
-            description: "Internet communities and news".into(),
+            description: "インターネットコミュニティとニュース".into(),
             category: "Social".into(),
             browser: "Default".into(),
             new_window: false,
@@ -203,7 +203,7 @@ pub fn default_saved_websites() -> Vec<SavedWebsite> {
             display_name: "Netflix".into(),
             url: "https://www.netflix.com".into(),
             icon: "🎬".into(),
-            description: "Streaming films and series".into(),
+            description: "映画とシリーズのストリーミング".into(),
             category: "Entertainment".into(),
             browser: "Default".into(),
             new_window: false,
@@ -226,43 +226,43 @@ pub fn default_profiles() -> Vec<GestureProfile> {
     vec![
         GestureProfile {
             id: "general".into(),
-            name: "General".into(),
-            description: "Default profile for daily desktop computing and multitasking".into(),
+            name: "全般".into(),
+            description: "日常のデスクトップ作業とマルチタスク用の既定プロファイル".into(),
             icon: "🌐".into(),
             auto_app_triggers: Vec::new(),
         },
         GestureProfile {
             id: "development".into(),
-            name: "Development".into(),
-            description: "Optimized for programming, code editors, and terminals".into(),
+            name: "開発".into(),
+            description: "プログラミング、コードエディター、ターミナルに最適化".into(),
             icon: "💻".into(),
             auto_app_triggers: vec!["code.exe".into(), "visual studio".into(), "windowsterminal.exe".into()],
         },
         GestureProfile {
             id: "entertainment".into(),
-            name: "Entertainment".into(),
-            description: "Video streaming, media playback, and audio control".into(),
+            name: "エンターテインメント".into(),
+            description: "動画配信、メディア再生、音声コントロール".into(),
             icon: "🎬".into(),
             auto_app_triggers: vec!["spotify.exe".into(), "vlc.exe".into(), "chrome.exe".into()],
         },
         GestureProfile {
             id: "creative".into(),
-            name: "Creative".into(),
-            description: "Shortcuts for digital art, 3D modeling, and video editing".into(),
+            name: "クリエイティブ".into(),
+            description: "デジタルアート、3Dモデリング、動画編集用ショートカット".into(),
             icon: "🎨".into(),
             auto_app_triggers: vec!["photoshop.exe".into(), "blender.exe".into(), "figma.exe".into()],
         },
         GestureProfile {
             id: "gaming".into(),
-            name: "Gaming".into(),
-            description: "Game bar overlays, screenshots, and push to talk".into(),
+            name: "ゲーム".into(),
+            description: "ゲームバーオーバーレイ、スクリーンショット、プッシュトゥトーク".into(),
             icon: "🎮".into(),
             auto_app_triggers: vec!["steam.exe".into(), "discord.exe".into()],
         },
         GestureProfile {
             id: "presentation".into(),
-            name: "Presentation".into(),
-            description: "Slide deck navigation and fullscreen controls".into(),
+            name: "プレゼンテーション".into(),
+            description: "スライド移動と全画面コントロール".into(),
             icon: "📊".into(),
             auto_app_triggers: vec!["powerpnt.exe".into()],
         },
@@ -275,7 +275,7 @@ fn default_active_profile() -> String {
 
 pub fn default_action_rules() -> Vec<actions::dispatcher::GestureActionRule> {
     let mut swipe_next = actions::dispatcher::GestureActionRule::new(
-        "Next Track (Swipe Right)",
+        "次の曲（右スワイプ）",
         "SwipeRight",
         actions::dispatcher::HandFilter::Any,
         actions::dispatcher::ActionType::MediaNextTrack,
@@ -284,7 +284,7 @@ pub fn default_action_rules() -> Vec<actions::dispatcher::GestureActionRule> {
     swipe_next.is_dynamic = true;
 
     let mut swipe_prev = actions::dispatcher::GestureActionRule::new(
-        "Previous Track (Swipe Left)",
+        "前の曲（左スワイプ）",
         "SwipeLeft",
         actions::dispatcher::HandFilter::Any,
         actions::dispatcher::ActionType::MediaPrevTrack,
@@ -298,7 +298,7 @@ pub fn default_action_rules() -> Vec<actions::dispatcher::GestureActionRule> {
     // Users add their own rules in Gesture Studio.
     vec![
         actions::dispatcher::GestureActionRule::new(
-            "Play / Pause Media",
+            "メディアの再生／一時停止",
             "ThumbsUp",
             actions::dispatcher::HandFilter::Any,
             actions::dispatcher::ActionType::MediaPlayPause,

@@ -42,10 +42,10 @@ impl Default for HandFilter {
 impl HandFilter {
     pub fn display_name(&self) -> &'static str {
         match self {
-            Self::Any => "Either Hand",
-            Self::Left => "Left Hand Only",
-            Self::Right => "Right Hand Only",
-            Self::Both => "Both Hands Simultaneously",
+            Self::Any => "どちらかの手",
+            Self::Left => "左手のみ",
+            Self::Right => "右手のみ",
+            Self::Both => "両手同時",
         }
     }
 }
@@ -69,11 +69,11 @@ impl Default for PalmOrientation {
 impl PalmOrientation {
     pub fn display_name(&self) -> &'static str {
         match self {
-            Self::Any => "Any Orientation",
-            Self::FacingCamera => "Palm Facing Camera",
-            Self::FacingAway => "Palm Facing Away",
-            Self::FacingUp => "Palm Facing Upward",
-            Self::FacingDown => "Palm Facing Downward",
+            Self::Any => "向きを問わない",
+            Self::FacingCamera => "手のひらがカメラ向き",
+            Self::FacingAway => "手のひらがカメラと反対向き",
+            Self::FacingUp => "手のひらが上向き",
+            Self::FacingDown => "手のひらが下向き",
         }
     }
 }
@@ -336,201 +336,201 @@ impl ActionType {
 
     pub fn display_name(&self) -> String {
         match self {
-            Self::None => "No Action".into(),
+            Self::None => "アクションなし".into(),
 
             // A. Mouse
-            Self::MouseMoveCursor => "Mouse: Move Cursor".into(),
-            Self::MouseLeftClick => "Mouse: Left Click".into(),
-            Self::MouseRightClick => "Mouse: Right Click".into(),
-            Self::MouseDoubleClick => "Mouse: Double Click".into(),
-            Self::MouseMiddleClick => "Mouse: Middle Click".into(),
-            Self::MouseClickAndHold => "Mouse: Click and Hold (Drag)".into(),
-            Self::MouseReleaseButton => "Mouse: Release Buttons (Drop)".into(),
-            Self::MouseScrollUp => "Mouse: Scroll Up".into(),
-            Self::MouseScrollDown => "Mouse: Scroll Down".into(),
-            Self::MouseScrollLeft => "Mouse: Horizontal Scroll Left".into(),
-            Self::MouseScrollRight => "Mouse: Horizontal Scroll Right".into(),
-            Self::MouseZoomIn => "Mouse: Zoom In (Ctrl+Scroll)".into(),
-            Self::MouseZoomOut => "Mouse: Zoom Out (Ctrl+Scroll)".into(),
-            Self::MouseMoveCenter => "Mouse: Move to Center".into(),
-            Self::MouseMoveEdgeLeft => "Mouse: Move to Left Edge".into(),
-            Self::MouseMoveEdgeRight => "Mouse: Move to Right Edge".into(),
+            Self::MouseMoveCursor => "マウス：カーソルを移動".into(),
+            Self::MouseLeftClick => "マウス：左クリック".into(),
+            Self::MouseRightClick => "マウス：右クリック".into(),
+            Self::MouseDoubleClick => "マウス：ダブルクリック".into(),
+            Self::MouseMiddleClick => "マウス：中クリック".into(),
+            Self::MouseClickAndHold => "マウス：クリック長押し（ドラッグ）".into(),
+            Self::MouseReleaseButton => "マウス：ボタンを離す（ドロップ）".into(),
+            Self::MouseScrollUp => "マウス：上にスクロール".into(),
+            Self::MouseScrollDown => "マウス：下にスクロール".into(),
+            Self::MouseScrollLeft => "マウス：左に横スクロール".into(),
+            Self::MouseScrollRight => "マウス：右に横スクロール".into(),
+            Self::MouseZoomIn => "マウス：ズームイン（Ctrl+スクロール）".into(),
+            Self::MouseZoomOut => "マウス：ズームアウト（Ctrl+スクロール）".into(),
+            Self::MouseMoveCenter => "マウス：中央へ移動".into(),
+            Self::MouseMoveEdgeLeft => "マウス：左端へ移動".into(),
+            Self::MouseMoveEdgeRight => "マウス：右端へ移動".into(),
 
             // B. Keyboard
-            Self::KeyEnter => "Key: Enter".into(),
-            Self::KeyEscape => "Key: Escape (Esc)".into(),
-            Self::KeySpace => "Key: Spacebar".into(),
-            Self::KeyTab => "Key: Tab".into(),
-            Self::KeyBackspace => "Key: Backspace".into(),
-            Self::KeyDelete => "Key: Delete".into(),
-            Self::KeyArrowUp => "Key: Arrow Up".into(),
-            Self::KeyArrowDown => "Key: Arrow Down".into(),
-            Self::KeyArrowLeft => "Key: Arrow Left".into(),
-            Self::KeyArrowRight => "Key: Arrow Right".into(),
-            Self::KeyF1 => "Key: F1".into(),
-            Self::KeyF2 => "Key: F2".into(),
-            Self::KeyF3 => "Key: F3".into(),
-            Self::KeyF4 => "Key: F4".into(),
-            Self::KeyF5 => "Key: F5 (Refresh)".into(),
-            Self::KeyF6 => "Key: F6".into(),
-            Self::KeyF7 => "Key: F7".into(),
-            Self::KeyF8 => "Key: F8".into(),
-            Self::KeyF9 => "Key: F9".into(),
-            Self::KeyF10 => "Key: F10".into(),
-            Self::KeyF11 => "Key: F11 (Fullscreen)".into(),
-            Self::KeyF12 => "Key: F12 (DevTools)".into(),
-            Self::Copy => "Clipboard: Copy (Ctrl + C)".into(),
-            Self::Paste => "Clipboard: Paste (Ctrl + V)".into(),
-            Self::Cut => "Clipboard: Cut (Ctrl + X)".into(),
-            Self::Undo => "Edit: Undo (Ctrl + Z)".into(),
-            Self::Redo => "Edit: Redo (Ctrl + Y)".into(),
-            Self::SelectAll => "Edit: Select All (Ctrl + A)".into(),
-            Self::Find => "Edit: Find (Ctrl + F)".into(),
-            Self::Save => "File: Save (Ctrl + S)".into(),
-            Self::SaveAs => "File: Save As (Ctrl + Shift + S)".into(),
-            Self::Print => "File: Print (Ctrl + P)".into(),
-            Self::OpenTaskMgr => "System: Task Manager (Ctrl+Shift+Esc)".into(),
-            Self::OpenTerminal => "System: Open Terminal / PowerShell".into(),
-            Self::OpenClipboardHistory => "Clipboard: History (Win + V)".into(),
-            Self::ShowVirtualKeyboard => "Input: On-Screen Keyboard (Ctrl+Win+O)".into(),
-            Self::KeyCombo(keys) => format!("Hotkey: {}", keys.join(" + ")),
-            Self::KeySequence(keys) => format!("Macro: {}", keys.join(" → ")),
+            Self::KeyEnter => "キー：Enter".into(),
+            Self::KeyEscape => "キー：Escape（Esc）".into(),
+            Self::KeySpace => "キー：スペース".into(),
+            Self::KeyTab => "キー：Tab".into(),
+            Self::KeyBackspace => "キー：Backspace".into(),
+            Self::KeyDelete => "キー：Delete".into(),
+            Self::KeyArrowUp => "キー：上矢印".into(),
+            Self::KeyArrowDown => "キー：下矢印".into(),
+            Self::KeyArrowLeft => "キー：左矢印".into(),
+            Self::KeyArrowRight => "キー：右矢印".into(),
+            Self::KeyF1 => "キー：F1".into(),
+            Self::KeyF2 => "キー：F2".into(),
+            Self::KeyF3 => "キー：F3".into(),
+            Self::KeyF4 => "キー：F4".into(),
+            Self::KeyF5 => "キー：F5（更新）".into(),
+            Self::KeyF6 => "キー：F6".into(),
+            Self::KeyF7 => "キー：F7".into(),
+            Self::KeyF8 => "キー：F8".into(),
+            Self::KeyF9 => "キー：F9".into(),
+            Self::KeyF10 => "キー：F10".into(),
+            Self::KeyF11 => "キー：F11（全画面）".into(),
+            Self::KeyF12 => "キー：F12（開発者ツール）".into(),
+            Self::Copy => "クリップボード：コピー（Ctrl + C）".into(),
+            Self::Paste => "クリップボード：貼り付け（Ctrl + V）".into(),
+            Self::Cut => "クリップボード：切り取り（Ctrl + X）".into(),
+            Self::Undo => "編集：元に戻す（Ctrl + Z）".into(),
+            Self::Redo => "編集：やり直し（Ctrl + Y）".into(),
+            Self::SelectAll => "編集：すべて選択（Ctrl + A）".into(),
+            Self::Find => "編集：検索（Ctrl + F）".into(),
+            Self::Save => "ファイル：保存（Ctrl + S）".into(),
+            Self::SaveAs => "ファイル：名前を付けて保存（Ctrl + Shift + S）".into(),
+            Self::Print => "ファイル：印刷（Ctrl + P）".into(),
+            Self::OpenTaskMgr => "システム：タスクマネージャー（Ctrl+Shift+Esc）".into(),
+            Self::OpenTerminal => "システム：ターミナル／PowerShellを開く".into(),
+            Self::OpenClipboardHistory => "クリップボード：履歴（Win + V）".into(),
+            Self::ShowVirtualKeyboard => "入力：スクリーンキーボード（Ctrl+Win+O）".into(),
+            Self::KeyCombo(keys) => format!("ホットキー：{}", keys.join(" + ")),
+            Self::KeySequence(keys) => format!("マクロ：{}", keys.join(" → ")),
 
             // C. Window
-            Self::WindowSwitchActive => "Window: Switch Window (Alt + Tab)".into(),
-            Self::WindowSwitchPrev => "Window: Switch Prev (Alt + Shift + Tab)".into(),
-            Self::TaskView => "Window: Task View (Win + Tab)".into(),
-            Self::ShowDesktop => "Desktop: Show Desktop (Win + D)".into(),
-            Self::WindowMinimize => "Window: Minimize (Win + Down)".into(),
-            Self::WindowMaximize => "Window: Maximize (Win + Up)".into(),
-            Self::WindowRestore => "Window: Restore (Win + Down)".into(),
-            Self::WindowClose => "Window: Close (Alt + F4)".into(),
-            Self::WindowToggleFullscreen => "Window: Fullscreen (F11)".into(),
-            Self::WindowSnapLeft => "Window: Snap Left (Win + Left)".into(),
-            Self::WindowSnapRight => "Window: Snap Right (Win + Right)".into(),
-            Self::WindowCenter => "Window: Center Window".into(),
-            Self::WindowMoveToNextMonitor => "Window: Move Next Monitor (Win+Shift+Right)".into(),
-            Self::WindowMoveToPrevMonitor => "Window: Move Prev Monitor (Win+Shift+Left)".into(),
-            Self::DesktopNew => "Virtual Desktop: New (Ctrl + Win + D)".into(),
-            Self::DesktopClose => "Virtual Desktop: Close (Ctrl + Win + F4)".into(),
-            Self::DesktopNext => "Virtual Desktop: Next (Ctrl + Win + Right)".into(),
-            Self::DesktopPrev => "Virtual Desktop: Prev (Ctrl + Win + Left)".into(),
+            Self::WindowSwitchActive => "ウィンドウ：ウィンドウを切り替え（Alt + Tab）".into(),
+            Self::WindowSwitchPrev => "ウィンドウ：前のウィンドウへ（Alt + Shift + Tab）".into(),
+            Self::TaskView => "ウィンドウ：タスクビュー（Win + Tab）".into(),
+            Self::ShowDesktop => "デスクトップ：デスクトップを表示（Win + D）".into(),
+            Self::WindowMinimize => "ウィンドウ：最小化（Win + 下）".into(),
+            Self::WindowMaximize => "ウィンドウ：最大化（Win + 上）".into(),
+            Self::WindowRestore => "ウィンドウ：元のサイズに戻す（Win + 下）".into(),
+            Self::WindowClose => "ウィンドウ：閉じる（Alt + F4）".into(),
+            Self::WindowToggleFullscreen => "ウィンドウ：全画面（F11）".into(),
+            Self::WindowSnapLeft => "ウィンドウ：左にスナップ（Win + 左）".into(),
+            Self::WindowSnapRight => "ウィンドウ：右にスナップ（Win + 右）".into(),
+            Self::WindowCenter => "ウィンドウ：中央に配置".into(),
+            Self::WindowMoveToNextMonitor => "ウィンドウ：次のモニターへ移動（Win+Shift+右）".into(),
+            Self::WindowMoveToPrevMonitor => "ウィンドウ：前のモニターへ移動（Win+Shift+左）".into(),
+            Self::DesktopNew => "仮想デスクトップ：新規作成（Ctrl + Win + D）".into(),
+            Self::DesktopClose => "仮想デスクトップ：閉じる（Ctrl + Win + F4）".into(),
+            Self::DesktopNext => "仮想デスクトップ：次へ（Ctrl + Win + 右）".into(),
+            Self::DesktopPrev => "仮想デスクトップ：前へ（Ctrl + Win + 左）".into(),
 
             // D. Audio
-            Self::VolumeUp => "Volume: Volume Up".into(),
-            Self::VolumeDown => "Volume: Volume Down".into(),
-            Self::VolumeMute => "Volume: Mute / Unmute".into(),
-            Self::VolumeSetPercent(pct) => format!("Volume: Set to {}%", pct),
-            Self::MicMuteToggle => "Microphone: Mute / Unmute (Win+Alt+K)".into(),
-            Self::PushToTalk => "Microphone: Push to Talk".into(),
-            Self::StartAudioRecording => "Audio: Start Recording".into(),
-            Self::StopAudioRecording => "Audio: Stop Recording".into(),
+            Self::VolumeUp => "音量：音量を上げる".into(),
+            Self::VolumeDown => "音量：音量を下げる".into(),
+            Self::VolumeMute => "音量：ミュート／ミュート解除".into(),
+            Self::VolumeSetPercent(pct) => format!("音量：{}%に設定", pct),
+            Self::MicMuteToggle => "マイク：ミュート／ミュート解除（Win+Alt+K）".into(),
+            Self::PushToTalk => "マイク：プッシュトゥトーク".into(),
+            Self::StartAudioRecording => "オーディオ：録音開始".into(),
+            Self::StopAudioRecording => "オーディオ：録音停止".into(),
 
             // E. Media
-            Self::MediaPlayPause => "Media: Play / Pause".into(),
-            Self::MediaNextTrack => "Media: Next Track".into(),
-            Self::MediaPrevTrack => "Media: Previous Track".into(),
-            Self::MediaStop => "Media: Stop".into(),
-            Self::MediaSeekForward => "Media: Seek Forward (+10s)".into(),
-            Self::MediaSeekBackward => "Media: Seek Backward (-10s)".into(),
-            Self::MediaSpeedUp => "Media: Increase Speed (Shift + >)".into(),
-            Self::MediaSpeedDown => "Media: Decrease Speed (Shift + <)".into(),
-            Self::MediaToggleFullscreen => "Media: Toggle Fullscreen (F)".into(),
-            Self::MediaTogglePiP => "Media: Picture-in-Picture".into(),
+            Self::MediaPlayPause => "メディア：再生／一時停止".into(),
+            Self::MediaNextTrack => "メディア：次の曲".into(),
+            Self::MediaPrevTrack => "メディア：前の曲".into(),
+            Self::MediaStop => "メディア：停止".into(),
+            Self::MediaSeekForward => "メディア：10秒進む（+10秒）".into(),
+            Self::MediaSeekBackward => "メディア：10秒戻る（-10秒）".into(),
+            Self::MediaSpeedUp => "メディア：再生速度を上げる（Shift + >）".into(),
+            Self::MediaSpeedDown => "メディア：再生速度を下げる（Shift + <）".into(),
+            Self::MediaToggleFullscreen => "メディア：全画面の切り替え（F）".into(),
+            Self::MediaTogglePiP => "メディア：ピクチャーインピクチャー".into(),
 
             // F. Browser
-            Self::BrowserNewTab => "Browser: New Tab (Ctrl + T)".into(),
-            Self::BrowserCloseTab => "Browser: Close Tab (Ctrl + W)".into(),
-            Self::BrowserReopenTab => "Browser: Reopen Tab (Ctrl+Shift+T)".into(),
-            Self::BrowserNextTab => "Browser: Next Tab (Ctrl + Tab)".into(),
-            Self::BrowserPrevTab => "Browser: Previous Tab (Ctrl + Shift + Tab)".into(),
-            Self::BrowserNewWindow => "Browser: New Window (Ctrl + N)".into(),
-            Self::BrowserCloseWindow => "Browser: Close Window (Ctrl+Shift+W)".into(),
-            Self::BrowserRefresh => "Browser: Refresh (F5)".into(),
-            Self::BrowserBack => "Browser: Navigate Back (Alt + Left)".into(),
-            Self::BrowserForward => "Browser: Navigate Forward (Alt + Right)".into(),
-            Self::BrowserFocusAddress => "Browser: Focus Address Bar (Ctrl + L)".into(),
-            Self::BrowserBookmarks => "Browser: Bookmarks (Ctrl+Shift+O)".into(),
-            Self::BrowserDownloads => "Browser: Downloads (Ctrl + J)".into(),
-            Self::BrowserHistory => "Browser: History (Ctrl + H)".into(),
-            Self::BrowserZoomIn => "Browser: Zoom In (Ctrl + +)".into(),
-            Self::BrowserZoomOut => "Browser: Zoom Out (Ctrl + -)".into(),
-            Self::BrowserZoomReset => "Browser: Reset Zoom (Ctrl + 0)".into(),
-            Self::BrowserDevTools => "Browser: DevTools (F12)".into(),
+            Self::BrowserNewTab => "ブラウザ：新しいタブ（Ctrl + T）".into(),
+            Self::BrowserCloseTab => "ブラウザ：タブを閉じる（Ctrl + W）".into(),
+            Self::BrowserReopenTab => "ブラウザ：閉じたタブを開き直す（Ctrl+Shift+T）".into(),
+            Self::BrowserNextTab => "ブラウザ：次のタブ（Ctrl + Tab）".into(),
+            Self::BrowserPrevTab => "ブラウザ：前のタブ（Ctrl + Shift + Tab）".into(),
+            Self::BrowserNewWindow => "ブラウザ：新しいウィンドウ（Ctrl + N）".into(),
+            Self::BrowserCloseWindow => "ブラウザ：ウィンドウを閉じる（Ctrl+Shift+W）".into(),
+            Self::BrowserRefresh => "ブラウザ：更新（F5）".into(),
+            Self::BrowserBack => "ブラウザ：戻る（Alt + 左）".into(),
+            Self::BrowserForward => "ブラウザ：進む（Alt + 右）".into(),
+            Self::BrowserFocusAddress => "ブラウザ：アドレスバーにフォーカス（Ctrl + L）".into(),
+            Self::BrowserBookmarks => "ブラウザ：ブックマーク（Ctrl+Shift+O）".into(),
+            Self::BrowserDownloads => "ブラウザ：ダウンロード（Ctrl + J）".into(),
+            Self::BrowserHistory => "ブラウザ：履歴（Ctrl + H）".into(),
+            Self::BrowserZoomIn => "ブラウザ：ズームイン（Ctrl + +）".into(),
+            Self::BrowserZoomOut => "ブラウザ：ズームアウト（Ctrl + -）".into(),
+            Self::BrowserZoomReset => "ブラウザ：ズームをリセット（Ctrl + 0）".into(),
+            Self::BrowserDevTools => "ブラウザ：開発者ツール（F12）".into(),
 
             // G. Website
             Self::LaunchUrl { url, browser, .. } => {
                 let b_str = if browser.is_empty() || browser == "Default" { "" } else { &format!(" [{}]", browser) };
-                format!("Open Website: {}{}", url, b_str)
+                format!("ウェブサイトを開く：{}{}", url, b_str)
             }
 
             // H. Display
-            Self::BrightnessUp => "Display: Brightness Up".into(),
-            Self::BrightnessDown => "Display: Brightness Down".into(),
-            Self::BrightnessSet(pct) => format!("Display: Set Brightness to {}%", pct),
-            Self::ScreenMagnifierZoomIn => "Screen Magnifier: Zoom In (Win + Plus)".into(),
-            Self::ScreenMagnifierZoomOut => "Screen Magnifier: Zoom Out (Win + Minus)".into(),
-            Self::ScreenMagnifierClose => "Screen Magnifier: Exit (Win + Esc)".into(),
+            Self::BrightnessUp => "ディスプレイ：明るさを上げる".into(),
+            Self::BrightnessDown => "ディスプレイ：明るさを下げる".into(),
+            Self::BrightnessSet(pct) => format!("ディスプレイ：明るさを{}%に設定", pct),
+            Self::ScreenMagnifierZoomIn => "拡大鏡：ズームイン（Win + プラス）".into(),
+            Self::ScreenMagnifierZoomOut => "拡大鏡：ズームアウト（Win + マイナス）".into(),
+            Self::ScreenMagnifierClose => "拡大鏡：終了（Win + Esc）".into(),
             Self::ContinuousZoom { mode } => match mode {
-                ZoomMode::Magnifier => "Two-Hand Pinch: Magnify Screen (Win + / -)".into(),
-                ZoomMode::Application => "Two-Hand Pinch: App Canvas Zoom (Ctrl + Wheel)".into(),
-                ZoomMode::Both => "Two-Hand Pinch: Screen & App Zoom".into(),
+                ZoomMode::Magnifier => "両手ピンチ：画面を拡大（Win + / -）".into(),
+                ZoomMode::Application => "両手ピンチ：アプリキャンバスのズーム（Ctrl + ホイール）".into(),
+                ZoomMode::Both => "両手ピンチ：画面＆アプリのズーム".into(),
             },
-            Self::ContinuousVolume => "Continuous Motion: Volume Control (Hand Up/Down)".into(),
-            Self::ContinuousScroll => "Continuous Motion: Vertical Scroll (Hand Up/Down)".into(),
-            Self::ContinuousScrub => "Continuous Motion: Timeline Scrub (Hand Left/Right)".into(),
-            Self::Screenshot => "Capture: Snipping Tool (Win + Shift + S)".into(),
-            Self::ScreenshotFull => "Capture: Full Screen (PrintScreen)".into(),
-            Self::ScreenshotWindow => "Capture: Active Window (Alt + PrintScreen)".into(),
-            Self::ScreenRecordToggle => "Capture: Screen Recording (Win + Alt + R)".into(),
+            Self::ContinuousVolume => "連続モーション：音量コントロール（手を上下）".into(),
+            Self::ContinuousScroll => "連続モーション：縦スクロール（手を上下）".into(),
+            Self::ContinuousScrub => "連続モーション：タイムラインスクラブ（手を左右）".into(),
+            Self::Screenshot => "キャプチャ：Snipping Tool（Win + Shift + S）".into(),
+            Self::ScreenshotFull => "キャプチャ：全画面（PrintScreen）".into(),
+            Self::ScreenshotWindow => "キャプチャ：アクティブウィンドウ（Alt + PrintScreen）".into(),
+            Self::ScreenRecordToggle => "キャプチャ：画面録画（Win + Alt + R）".into(),
 
             // I. System
-            Self::LockScreen => "System: Lock PC (Win + L)".into(),
-            Self::SystemSleep => "System: Sleep PC".into(),
-            Self::SystemHibernate => "System: Hibernate PC".into(),
-            Self::SystemShutdown => "System: Shut Down PC (30s timer)".into(),
-            Self::SystemRestart => "System: Restart PC (30s timer)".into(),
-            Self::SystemLogout => "System: Log Out User".into(),
-            Self::OpenSettings => "System: Windows Settings (Win + I)".into(),
-            Self::OpenQuickSettings => "System: Open Quick Settings (Win + A)".into(),
-            Self::DeepSleep => "System: Deep Sleep (0% GPU / Game Mode)".into(),
-            Self::ToggleGestureControl => "Control: Toggle Gesture Pause / Resume".into(),
+            Self::LockScreen => "システム：PCをロック（Win + L）".into(),
+            Self::SystemSleep => "システム：PCをスリープ".into(),
+            Self::SystemHibernate => "システム：PCを休止状態にする".into(),
+            Self::SystemShutdown => "システム：PCをシャットダウン（30秒タイマー）".into(),
+            Self::SystemRestart => "システム：PCを再起動（30秒タイマー）".into(),
+            Self::SystemLogout => "システム：ログアウト".into(),
+            Self::OpenSettings => "システム：Windows設定（Win + I）".into(),
+            Self::OpenQuickSettings => "システム：クイック設定を開く（Win + A）".into(),
+            Self::DeepSleep => "システム：ディープスリープ（GPU 0%／ゲームモード）".into(),
+            Self::ToggleGestureControl => "コントロール：ジェスチャーの一時停止／再開を切り替え".into(),
 
             // J. App
-            Self::LaunchTarget(target) => format!("Launch App: {}", target),
-            Self::LaunchTargetWithArgs { target, args } => format!("Launch App: {} {}", target, args.join(" ")),
-            Self::CloseActiveApp => "App: Close Active Window (Alt + F4)".into(),
-            Self::KillProcess(name) => format!("App: Kill Process ({})", name),
+            Self::LaunchTarget(target) => format!("アプリを起動：{}", target),
+            Self::LaunchTargetWithArgs { target, args } => format!("アプリを起動：{} {}", target, args.join(" ")),
+            Self::CloseActiveApp => "アプリ：アクティブウィンドウを閉じる（Alt + F4）".into(),
+            Self::KillProcess(name) => format!("アプリ：プロセスを強制終了（{}）", name),
 
             // K. Dev
-            Self::DevCommandPalette => "Dev: Command Palette (Ctrl+Shift+P)".into(),
-            Self::DevToggleSidebar => "Dev: Toggle Sidebar (Ctrl + B)".into(),
-            Self::DevToggleTerminal => "Dev: Toggle Terminal (Ctrl + `)".into(),
-            Self::DevFormatDocument => "Dev: Format Document (Shift+Alt+F)".into(),
-            Self::DevRunCode => "Dev: Run / Debug (F5)".into(),
-            Self::DevStopCode => "Dev: Stop Execution (Shift + F5)".into(),
-            Self::DevSaveProject => "Dev: Save All (Ctrl + K S)".into(),
+            Self::DevCommandPalette => "開発：コマンドパレット（Ctrl+Shift+P）".into(),
+            Self::DevToggleSidebar => "開発：サイドバーの表示／非表示（Ctrl + B）".into(),
+            Self::DevToggleTerminal => "開発：ターミナルの表示／非表示（Ctrl + `）".into(),
+            Self::DevFormatDocument => "開発：ドキュメントを整形（Shift+Alt+F）".into(),
+            Self::DevRunCode => "開発：実行／デバッグ（F5）".into(),
+            Self::DevStopCode => "開発：実行を停止（Shift + F5）".into(),
+            Self::DevSaveProject => "開発：すべて保存（Ctrl + K S）".into(),
 
             // L. Creative
-            Self::CreativeBrushSizeInc => "Creative: Increase Brush Size (])".into(),
-            Self::CreativeBrushSizeDec => "Creative: Decrease Brush Size ([)".into(),
-            Self::CreativeZoomCanvas => "Creative: Zoom Canvas (Z)".into(),
-            Self::CreativeCutClip => "Creative: Cut Clip (Ctrl + K)".into(),
-            Self::CreativeSplitClip => "Creative: Split Clip (S)".into(),
+            Self::CreativeBrushSizeInc => "クリエイティブ：ブラシサイズを大きく（]）".into(),
+            Self::CreativeBrushSizeDec => "クリエイティブ：ブラシサイズを小さく（[）".into(),
+            Self::CreativeZoomCanvas => "クリエイティブ：キャンバスをズーム（Z）".into(),
+            Self::CreativeCutClip => "クリエイティブ：クリップをカット（Ctrl + K）".into(),
+            Self::CreativeSplitClip => "クリエイティブ：クリップを分割（S）".into(),
 
             // M. Gaming
-            Self::GameOverlay => "Game: Xbox Game Bar (Win + G)".into(),
-            Self::GameFPSCounter => "Game: Performance / FPS Widget".into(),
+            Self::GameOverlay => "ゲーム：Xbox Game Bar（Win + G）".into(),
+            Self::GameFPSCounter => "ゲーム：パフォーマンス／FPSウィジェット".into(),
 
             // N. AI
-            Self::AIAssistantActivate => "AI: Open Copilot / Assistant (Win + C)".into(),
-            Self::AIVoiceInput => "AI: Voice Dictation (Win + H)".into(),
+            Self::AIAssistantActivate => "AI：Copilot／アシスタントを開く（Win + C）".into(),
+            Self::AIVoiceInput => "AI：音声入力（Win + H）".into(),
 
             // O. Webhook
             Self::Webhook { url, method } => format!("Webhook: {} {}", method, url),
 
             // P. Custom
-            Self::CustomCommand(cmd) => format!("Command: {}", cmd),
+            Self::CustomCommand(cmd) => format!("コマンド：{}", cmd),
         }
     }
 
@@ -725,9 +725,9 @@ impl ActionDispatcher {
             newly_dispatched.push(DispatchedEvent {
                 rule_id: "system_double_clap".into(),
                 rule_name: if self.gesture_control_enabled {
-                    "▶ Gestures Resumed (Double Clap)".into()
+                    "▶ ジェスチャーを再開しました（ダブルクラップ）".into()
                 } else {
-                    "⏸ Gestures Paused (Double Clap)".into()
+                    "⏸ ジェスチャーを一時停止しました（ダブルクラップ）".into()
                 },
                 gesture_name: "DoubleClap".into(),
                 action: ActionType::ToggleGestureControl,
@@ -794,7 +794,7 @@ impl ActionDispatcher {
                                         newly_dispatched.push(DispatchedEvent {
                                             rule_id: rule.id.clone(),
                                             rule_name: rule.name.clone(),
-                                            gesture_name: "Bimanual Pinch (Zoom In)".into(),
+                                            gesture_name: "両手ピンチ（ズームイン）".into(),
                                             action: rule.action.clone(),
                                             timestamp_sec,
                                         });
@@ -819,7 +819,7 @@ impl ActionDispatcher {
                                         newly_dispatched.push(DispatchedEvent {
                                             rule_id: rule.id.clone(),
                                             rule_name: rule.name.clone(),
-                                            gesture_name: "Bimanual Pinch (Zoom Out)".into(),
+                                            gesture_name: "両手ピンチ（ズームアウト）".into(),
                                             action: rule.action.clone(),
                                             timestamp_sec,
                                         });
@@ -1481,10 +1481,10 @@ pub fn execute_action(action: &ActionType) {
             let _ = std::process::Command::new("shutdown").args(["/h"]).spawn();
         }
         ActionType::SystemShutdown => {
-            let _ = std::process::Command::new("shutdown").args(["/s", "/t", "30", "/c", "HandDesk Gesture Triggered Shutdown"]).spawn();
+            let _ = std::process::Command::new("shutdown").args(["/s", "/t", "30", "/c", "HandDeskのジェスチャーによるシャットダウン"]).spawn();
         }
         ActionType::SystemRestart => {
-            let _ = std::process::Command::new("shutdown").args(["/r", "/t", "30", "/c", "HandDesk Gesture Triggered Restart"]).spawn();
+            let _ = std::process::Command::new("shutdown").args(["/r", "/t", "30", "/c", "HandDeskのジェスチャーによる再起動"]).spawn();
         }
         ActionType::SystemLogout => {
             let _ = std::process::Command::new("shutdown").args(["/l"]).spawn();

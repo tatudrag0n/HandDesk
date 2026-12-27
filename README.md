@@ -1,5 +1,7 @@
 # HandDesk 🖐
 
+[日本語版README](README.ja.md)
+
 **HandDesk** is a native Windows 10/11 hand-tracking, gesture recognition, and desktop automation application built in **Rust**. It lets you control your cursor, trigger OS shortcuts, manage windows, control media, launch websites, and render real-time astral visual effects using only a standard webcam—with **no Python runtime** and **DirectML GPU acceleration**.
 
 > **Fork notice:** This is a fork of [divik-goswami/HandDesk](https://github.com/divik-goswami/HandDesk)

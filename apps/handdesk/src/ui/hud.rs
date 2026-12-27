@@ -103,14 +103,14 @@ impl HudOverlay {
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                 if cursor_engaged {
                                     ui.label(
-                                        egui::RichText::new("● CURSOR ACTIVE")
+                                        egui::RichText::new("● カーソル有効")
                                             .color(Color32::from_rgb(80, 255, 120))
                                             .small()
                                             .strong(),
                                     );
                                 } else {
                                     ui.label(
-                                        egui::RichText::new("◌ Standby")
+                                        egui::RichText::new("◌ 待機中")
                                             .color(Color32::from_gray(140))
                                             .small(),
                                     );
@@ -122,14 +122,14 @@ impl HudOverlay {
 
                         // Stage Latencies
                         ui.label(
-                            egui::RichText::new("Latency Breakdown:")
+                            egui::RichText::new("遅延の内訳:")
                                 .color(Color32::from_gray(180))
                                 .small(),
                         );
                         ui.horizontal(|ui| {
                             ui.label(
                                 egui::RichText::new(format!(
-                                    "Cap: {:3.1}ms | Inf: {:3.1}ms | Ren: {:3.1}ms",
+                                    "撮影: {:3.1}ms | 推論: {:3.1}ms | 描画: {:3.1}ms",
                                     timings.capture_latency_ms,
                                     timings.inference_latency_ms,
                                     timings.render_latency_ms
@@ -144,7 +144,7 @@ impl HudOverlay {
                             + timings.inference_latency_ms
                             + timings.render_latency_ms;
                         ui.label(
-                            egui::RichText::new(format!("Total: {:4.1}ms", total_ms))
+                            egui::RichText::new(format!("合計: {:4.1}ms", total_ms))
                                 .color(Color32::from_gray(160))
                                 .small()
                                 .monospace(),
@@ -155,14 +155,14 @@ impl HudOverlay {
                         // Hand Tracking Status
                         let hand_count = hand_frame.hands.len();
                         ui.label(
-                            egui::RichText::new(format!("Hands Tracked: {}", hand_count))
+                            egui::RichText::new(format!("検出中の手: {}", hand_count))
                                 .color(Color32::WHITE)
                                 .small(),
                         );
 
                         if hand_count == 0 {
                             ui.label(
-                                egui::RichText::new("Searching for hands...")
+                                egui::RichText::new("手を探しています…")
                                     .color(Color32::from_gray(150))
                                     .italics()
                                     .small(),
@@ -177,7 +177,7 @@ impl HudOverlay {
                                 ui.horizontal(|ui| {
                                     ui.label(
                                         egui::RichText::new(format!(
-                                            "• {} Hand (conf: {:.0}%)",
+                                            "• {}手 (信頼度: {:.0}%)",
                                             hand.handedness.label(),
                                             hand.score * 100.0
                                         ))
@@ -186,10 +186,35 @@ impl HudOverlay {
                                     );
                                 });
 
+                                // Per-finger debug: curl ratio / reach ratio.
+                                // Reach is what separates a knuckle-folded
+                                // finger (Peace) from an open one (OpenPalm).
+                                {
+                                    let f = gestures::extract_hand_features(&hand.landmarks);
+                                    let names = ["親", "人", "中", "薬", "小"];
+                                    let line: Vec<String> = (0..5)
+                                        .map(|i| {
+                                            format!(
+                                                "{}:{:.2}/{:.2}",
+                                                names[i], f.curl_ratios[i], f.reach_ratios[i]
+                                            )
+                                        })
+                                        .collect();
+                                    ui.label(
+                                        egui::RichText::new(format!(
+                                            "  指 曲がり/到達 {}",
+                                            line.join(" ")
+                                        ))
+                                        .color(Color32::from_gray(170))
+                                        .small()
+                                        .monospace(),
+                                    );
+                                }
+
                                 if let Some(Some(g)) = detected_gestures.get(idx) {
                                     ui.label(
                                         egui::RichText::new(format!(
-                                            "  └ Gesture: {} ({:.0}%)",
+                                            "  └ ジェスチャー: {} ({:.0}%)",
                                             g.id.display_name(),
                                             g.confidence * 100.0
                                         ))

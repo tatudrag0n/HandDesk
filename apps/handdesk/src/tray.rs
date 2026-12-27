@@ -181,7 +181,7 @@ fn run_windows_tray_loop(
             hIcon: hicon,
             ..Default::default()
         };
-        encode_wide_str("HandDesk - Gestures Active (Double-clap to pause)", &mut nid.szTip);
+        encode_wide_str("HandDesk - ジェスチャー動作中（ダブルクラップで一時停止）", &mut nid.szTip);
 
         let added = Shell_NotifyIconW(NIM_ADD, &nid);
         if !added.as_bool() {
@@ -204,11 +204,11 @@ fn run_windows_tray_loop(
                         is_paused = p;
                         is_deep_sleep = d;
                         let tip_text = if is_deep_sleep {
-                            "HandDesk - Deep Sleep (0% GPU / Game Mode)"
+                            "HandDesk - ディープスリープ（GPU 0%／ゲームモード）"
                         } else if is_paused {
-                            "HandDesk - Gestures Paused (Double-clap to resume)"
+                            "HandDesk - ジェスチャー一時停止中（ダブルクラップで再開）"
                         } else {
-                            "HandDesk - Gestures Active (Double-clap to pause)"
+                            "HandDesk - ジェスチャー動作中（ダブルクラップで一時停止）"
                         };
                         encode_wide_str(tip_text, &mut nid.szTip);
                         nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
@@ -242,24 +242,24 @@ fn run_windows_tray_loop(
 
                         let hmenu = CreatePopupMenu().unwrap_or(HMENU(std::ptr::null_mut()));
                         if !hmenu.0.is_null() {
-                            let open_txt: Vec<u16> = "🖐 Open HandDesk\0".encode_utf16().collect();
+                            let open_txt: Vec<u16> = "🖐 HandDeskを表示\0".encode_utf16().collect();
                             let pause_txt: Vec<u16> = if is_paused {
-                                "▶ Resume Gestures (Double-Clap)\0"
+                                "▶ ジェスチャーを再開（ダブルクラップ）\0"
                             } else {
-                                "⏸ Pause Gestures (Double-Clap)\0"
+                                "⏸ ジェスチャーを一時停止（ダブルクラップ）\0"
                             }
                             .encode_utf16()
                             .collect();
 
                             let sleep_txt: Vec<u16> = if is_deep_sleep {
-                                "⚡ Wake Up (Exit Deep Sleep)\0"
+                                "⚡ 復帰（ディープスリープを終了）\0"
                             } else {
-                                "💤 Deep Sleep (0% GPU / Game Mode)\0"
+                                "💤 ディープスリープ（GPU 0%／ゲームモード）\0"
                             }
                             .encode_utf16()
                             .collect();
 
-                            let exit_txt: Vec<u16> = "❌ Exit HandDesk\0".encode_utf16().collect();
+                            let exit_txt: Vec<u16> = "❌ HandDeskを終了\0".encode_utf16().collect();
 
                             let _ = AppendMenuW(hmenu, MF_STRING, ID_TRAY_OPEN, PCWSTR(open_txt.as_ptr()));
                             let _ = AppendMenuW(hmenu, MF_STRING, ID_TRAY_PAUSE, PCWSTR(pause_txt.as_ptr()));
