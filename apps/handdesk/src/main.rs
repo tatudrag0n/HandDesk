@@ -1,6 +1,7 @@
 //! HandDesk Application Binary Entrypoint.
 
 mod app;
+mod audio;
 mod fonts;
 mod config;
 mod pipeline;

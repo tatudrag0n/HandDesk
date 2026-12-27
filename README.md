@@ -77,6 +77,16 @@ Click **➕ Add Gesture / Studio** to open the 6-step configuration wizard:
 
 ---
 
+## 🎵 Instrument Mode (Theremin)
+
+Switch the header mode to **Instrument** and enable it from the paused
+button. Right-hand height controls pitch, left-hand height controls
+volume, and left-hand openness controls brightness. Pinch to sound, make
+a fist to mute. Scale snapping (selectable key and scale) and continuous
+pitch are both available; range, volume, vibrato, and portamento live in
+the Instrument settings tab. Shortcut firing and cursor control are
+disabled while instrument mode is active.
+
 ## 🏗 Architecture Overview
 
 HandDesk is organized as a modular Rust Cargo workspace:

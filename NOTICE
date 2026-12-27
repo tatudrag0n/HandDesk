@@ -19,3 +19,7 @@ Third-party components:
   Windows; both are distributed under their own licenses (MIT for ONNX
   Runtime, Microsoft's terms for DirectML). No DirectML binary is bundled
   in this repository.
+
+- Audio output in instrument mode uses the `cpal` crate
+  (https://github.com/RustAudio/cpal), dual-licensed under MIT OR
+  Apache-2.0. No audio samples are bundled; the synth is generated.

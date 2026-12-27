@@ -1,6 +1,7 @@
 pub mod astral;
 pub mod canvas;
 pub mod hud;
+pub mod instrument;
 pub mod settings;
 pub mod studio;
 pub mod website_library;

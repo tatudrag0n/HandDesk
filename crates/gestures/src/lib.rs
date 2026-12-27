@@ -6,6 +6,7 @@ pub mod custom;
 pub mod debouncer;
 pub mod dynamic;
 pub mod features;
+pub mod instrument;
 pub mod motion;
 
 pub use bimanual::{matches_bimanual_rule, BimanualMotionState, BimanualMotionTracker};
@@ -20,6 +21,11 @@ pub use debouncer::{
 };
 pub use dynamic::DynamicGestureTracker;
 pub use features::{dist3d, extract_hand_features, Finger, FingerCurl, HandFeatures};
+pub use instrument::{
+    height_to_midi, height_to_unit, key_name, midi_to_frequency, nearest_scale_note, note_name,
+    snap_with_hysteresis, InstrumentEngine, InstrumentGateMode, InstrumentHandMetrics,
+    InstrumentSettings, InstrumentState, ScaleKind,
+};
 pub use motion::SingleHandMotionTracker;
 
 /// Compatibility alias for DetectedGesture

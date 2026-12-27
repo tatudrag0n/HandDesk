@@ -2,11 +2,29 @@
 
 use directories::ProjectDirs;
 use filter::OneEuroParams;
-use gestures::CustomGestureTemplate;
+use gestures::{CustomGestureTemplate, InstrumentSettings};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
 use tracing::{info, warn};
+
+/// Top-level operating mode. Instrument mode suppresses shortcut firing
+/// and cursor control entirely; hand motion drives the synth instead.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum AppMode {
+    #[default]
+    Shortcut,
+    Instrument,
+}
+
+impl AppMode {
+    pub fn display_name(self) -> &'static str {
+        match self {
+            Self::Shortcut => "ショートカット",
+            Self::Instrument => "楽器",
+        }
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FunctionBindings {
@@ -391,6 +409,10 @@ pub struct AppConfig {
     pub close_to_tray: bool,
     #[serde(default)]
     pub enable_double_clap_toggle: bool,
+    #[serde(default)]
+    pub mode: AppMode,
+    #[serde(default)]
+    pub instrument: InstrumentSettings,
 }
 
 impl AppConfig {
@@ -465,6 +487,8 @@ impl Default for AppConfig {
             astral_particle_density: 1.0,
             close_to_tray: true,
             enable_double_clap_toggle: false,
+            mode: AppMode::Shortcut,
+            instrument: InstrumentSettings::default(),
         }
     }
 }
@@ -547,6 +571,7 @@ pub fn load_config() -> AppConfig {
                         if cfg.active_profile.is_empty() {
                             cfg.active_profile = "general".into();
                         }
+                        cfg.instrument = cfg.instrument.normalized();
                         return cfg;
                     }
                     Err(e) => warn!("Failed to parse config file: {e}. Using defaults."),

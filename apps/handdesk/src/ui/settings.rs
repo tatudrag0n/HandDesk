@@ -17,6 +17,7 @@ pub enum SettingsTab {
     ActionBindings,
     MouseAndCursor,
     CameraAndDisplay,
+    Instrument,
 }
 
 pub struct SettingsPanel {
@@ -72,7 +73,7 @@ impl SettingsPanel {
         ui.add_space(4.0);
 
         // Tab Selector Bar
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             let tab_btn = |ui: &mut Ui, label: &str, selected: bool| -> bool {
                 let fill = if selected {
                     Color32::from_rgb(45, 55, 75)
@@ -103,6 +104,9 @@ impl SettingsPanel {
             }
             if tab_btn(ui, "⚙ カメラ", self.active_tab == SettingsTab::CameraAndDisplay) {
                 self.active_tab = SettingsTab::CameraAndDisplay;
+            }
+            if tab_btn(ui, "🎵 楽器", self.active_tab == SettingsTab::Instrument) {
+                self.active_tab = SettingsTab::Instrument;
             }
         });
 
@@ -153,9 +157,158 @@ impl SettingsPanel {
                     tracker_control_tx,
                 );
             }
+            SettingsTab::Instrument => {
+                config_changed |= self.render_instrument_tab(ui, config);
+            }
         }
 
         config_changed
+    }
+
+
+    /// Instrument (theremin) settings. Mode switching itself lives in the
+    /// header; these are the musical parameters, persisted in config.
+    fn render_instrument_tab(&mut self, ui: &mut Ui, config: &mut AppConfig) -> bool {
+        let mut changed = false;
+        let inst = &mut config.instrument;
+
+        ui.label(egui::RichText::new("楽器モード（テルミン型）").strong());
+        ui.label(
+            egui::RichText::new(
+                "右手の高さで音程、左手の高さで音量、左手の開き具合で音色の明るさ。\
+                 ピンチで発音、グーでミュート。楽器モード中はショートカットとカーソル操作は止まります。",
+            )
+            .small()
+            .color(Color32::from_gray(160)),
+        );
+        ui.add_space(8.0);
+
+        if ui
+            .checkbox(&mut inst.snap_enabled, "スケールに吸着する（オフで連続音程）")
+            .changed()
+        {
+            changed = true;
+        }
+
+        ui.horizontal(|ui| {
+            ui.label("スケール:");
+            egui::ComboBox::from_id_salt("instrument_scale")
+                .selected_text(inst.scale.display_name())
+                .show_ui(ui, |ui| {
+                    for scale in gestures::ScaleKind::all() {
+                        if ui
+                            .selectable_label(inst.scale == *scale, scale.display_name())
+                            .clicked()
+                        {
+                            inst.scale = *scale;
+                            changed = true;
+                        }
+                    }
+                });
+        });
+
+        ui.horizontal(|ui| {
+            ui.label("キー:");
+            egui::ComboBox::from_id_salt("instrument_key")
+                .selected_text(gestures::key_name(inst.key_semitone))
+                .show_ui(ui, |ui| {
+                    for key in 0..12u8 {
+                        if ui
+                            .selectable_label(inst.key_semitone == key, gestures::key_name(key))
+                            .clicked()
+                        {
+                            inst.key_semitone = key;
+                            changed = true;
+                        }
+                    }
+                });
+        });
+
+        ui.add_space(6.0);
+        let mut low = i32::from(inst.low_midi);
+        if ui
+            .add(Slider::new(&mut low, 36..=72).text("最低音（MIDI）"))
+            .changed()
+        {
+            inst.low_midi = low as u8;
+            changed = true;
+        }
+        ui.label(
+            egui::RichText::new(format!("最低音: {}", gestures::note_name(low as f32)))
+                .small()
+                .color(Color32::from_gray(160)),
+        );
+        let mut high = i32::from(inst.high_midi);
+        if ui
+            .add(Slider::new(&mut high, 60..=96).text("最高音（MIDI）"))
+            .changed()
+        {
+            inst.high_midi = high as u8;
+            changed = true;
+        }
+        ui.label(
+            egui::RichText::new(format!("最高音: {}", gestures::note_name(high as f32)))
+                .small()
+                .color(Color32::from_gray(160)),
+        );
+        if inst.high_midi < inst.low_midi + 12 {
+            *inst = inst.normalized();
+            changed = true;
+        }
+
+        ui.add_space(6.0);
+        ui.horizontal(|ui| {
+            ui.label("発音ゲート:");
+            egui::ComboBox::from_id_salt("instrument_gate")
+                .selected_text(inst.gate_mode.display_name())
+                .show_ui(ui, |ui| {
+                    for mode in gestures::InstrumentGateMode::all() {
+                        if ui
+                            .selectable_label(inst.gate_mode == *mode, mode.display_name())
+                            .clicked()
+                        {
+                            inst.gate_mode = *mode;
+                            changed = true;
+                        }
+                    }
+                });
+        });
+
+        if ui
+            .add(Slider::new(&mut inst.master_volume, 0.0..=1.0).text("マスター音量"))
+            .changed()
+        {
+            changed = true;
+        }
+        if ui
+            .add(
+                Slider::new(&mut inst.default_volume, 0.0..=1.0)
+                    .text("左手が無いときの音量"),
+            )
+            .changed()
+        {
+            changed = true;
+        }
+        if ui
+            .add(
+                Slider::new(&mut inst.vibrato_depth_cents, 0.0..=50.0)
+                    .text("ビブラートの深さ（セント）"),
+            )
+            .changed()
+        {
+            changed = true;
+        }
+        if ui
+            .add(
+                Slider::new(&mut inst.portamento_ms, 0.0..=300.0)
+                    .text("ポルタメント（音程の滑らかさ、ms）"),
+            )
+            .changed()
+        {
+            changed = true;
+        }
+
+        changed
     }
 
     /// Render Tab 1: Gestures, Function Assignment, and Recording Studio

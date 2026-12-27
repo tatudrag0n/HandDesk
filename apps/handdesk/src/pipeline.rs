@@ -66,6 +66,7 @@ pub enum TrackerControl {
     SetGesturesPaused(bool),
     SetDeepSleep(bool),
     SetDoubleClapEnabled(bool),
+    SetInstrumentMode(bool),
 }
 
 /// Status report from camera thread to UI.
@@ -114,6 +115,7 @@ impl PipelineHandle {
         initial_release_hold_ms: f32,
         cursor_cfg: CursorPipelineConfig,
         action_rules: Vec<GestureActionRule>,
+        instrument_mode: bool,
     ) -> Self {
         let running = Arc::new(AtomicBool::new(true));
 
@@ -165,6 +167,7 @@ impl PipelineHandle {
                     initial_release_hold_ms,
                     cursor_cfg,
                     action_rules,
+                    instrument_mode,
                     running_inference,
                 );
             })
@@ -356,6 +359,7 @@ fn run_inference_loop(
     initial_release_hold_ms: f32,
     cursor_cfg: CursorPipelineConfig,
     action_rules: Vec<GestureActionRule>,
+    mut instrument_mode: bool,
     running: Arc<AtomicBool>,
 ) {
     info!("Starting hand tracking inference worker thread");
@@ -409,6 +413,9 @@ fn run_inference_loop(
     // Start paused to match the app UI; SetGesturesPaused(false) enables.
     let mut is_gestures_paused = true;
     let mut is_deep_sleep = false;
+    // Instrument mode: hand motion drives the synth in the UI thread.
+    // Shortcut dispatch and cursor control must stay off regardless of
+    // the pause switch, so a pinch meant as a note gate cannot click.
 
     let start_instant = Instant::now();
 
@@ -448,7 +455,7 @@ fn run_inference_loop(
                     cursor_ctrl.clutch_gesture = cfg.bindings.cursor_clutch;
                     cursor_ctrl.primary_click_gesture = cfg.bindings.primary_click;
                     cursor_ctrl.secondary_click_gesture = cfg.bindings.secondary_click;
-                    cursor_ctrl.enabled = cursor_cfg_enabled && !is_gestures_paused && !is_deep_sleep;
+                    cursor_ctrl.enabled = cursor_cfg_enabled && !is_gestures_paused && !is_deep_sleep && !instrument_mode;
                 }
                 TrackerControl::StartRecording { name, target_samples } => {
                     gesture_engine.start_recording(name, target_samples);
@@ -466,8 +473,8 @@ fn run_inference_loop(
                 }
                 TrackerControl::SetGesturesPaused(paused) => {
                     is_gestures_paused = paused;
-                    action_dispatcher.set_gesture_control_enabled(!paused);
-                    cursor_ctrl.enabled = cursor_cfg_enabled && !is_gestures_paused && !is_deep_sleep;
+                    action_dispatcher.set_gesture_control_enabled(!paused && !instrument_mode);
+                    cursor_ctrl.enabled = cursor_cfg_enabled && !is_gestures_paused && !is_deep_sleep && !instrument_mode;
                 }
                 TrackerControl::SetDeepSleep(sleep) => {
                     is_deep_sleep = sleep;
@@ -477,12 +484,24 @@ fn run_inference_loop(
                         cursor_ctrl.enabled = false;
                     } else {
                         is_gestures_paused = false;
-                        action_dispatcher.set_gesture_control_enabled(true);
-                        cursor_ctrl.enabled = cursor_cfg_enabled;
+                        action_dispatcher.set_gesture_control_enabled(!instrument_mode);
+                        cursor_ctrl.enabled = cursor_cfg_enabled && !instrument_mode;
                     }
                 }
                 TrackerControl::SetDoubleClapEnabled(enabled) => {
                     action_dispatcher.set_enable_double_clap(enabled);
+                }
+                TrackerControl::SetInstrumentMode(enabled) => {
+                    instrument_mode = enabled;
+                    action_dispatcher
+                        .set_gesture_control_enabled(!enabled && !is_gestures_paused && !is_deep_sleep);
+                    cursor_ctrl.enabled = cursor_cfg_enabled
+                        && !enabled
+                        && !is_gestures_paused
+                        && !is_deep_sleep;
+                    if enabled {
+                        gesture_engine.reset_all();
+                    }
                 }
             }
         }
@@ -542,25 +561,35 @@ fn run_inference_loop(
         // Process bimanual (two-hand) motion, pinch zoom, and combo gestures
         let bimanual_state = gesture_engine.update_bimanual(&hand_frame.hands, &detected_gestures, timestamp_sec);
 
-        // Run Cursor Controller
-        let tracking_hand_idx = cursor_ctrl.update_frame(&hand_frame, &detected_gestures, timestamp_sec);
-        let cursor_engaged = cursor_ctrl.clutch.is_engaged();
+        // Run Cursor Controller (never in instrument mode)
+        let tracking_hand_idx = if instrument_mode {
+            None
+        } else {
+            cursor_ctrl.update_frame(&hand_frame, &detected_gestures, timestamp_sec)
+        };
+        let cursor_engaged = !instrument_mode && cursor_ctrl.clutch.is_engaged();
         let interaction_box = cursor_ctrl.mapper.interaction_box_rect();
 
-        // Run Action Dispatcher for desktop gesture bindings (including bimanual combos and pinch zoom)
-        let recent_actions = action_dispatcher.update(
-            &hand_frame,
-            &detected_gestures,
-            Some(&bimanual_state),
-            timestamp_sec,
-        );
+        // Run Action Dispatcher for desktop gesture bindings (including
+        // bimanual combos and pinch zoom). Skipped entirely in instrument
+        // mode so musical gestures cannot fire shortcuts.
+        let recent_actions = if instrument_mode {
+            Vec::new()
+        } else {
+            action_dispatcher.update(
+                &hand_frame,
+                &detected_gestures,
+                Some(&bimanual_state),
+                timestamp_sec,
+            )
+        };
 
         // Synchronize cursor_ctrl.enabled with action_dispatcher's live state
         // (handles double-clap small switch toggles originating from inference)
         let dispatcher_active = action_dispatcher.is_gesture_control_enabled();
-        if is_gestures_paused == dispatcher_active {
+        if !instrument_mode && is_gestures_paused == dispatcher_active {
             is_gestures_paused = !dispatcher_active;
-            cursor_ctrl.enabled = cursor_cfg_enabled && !is_gestures_paused && !is_deep_sleep;
+            cursor_ctrl.enabled = cursor_cfg_enabled && !is_gestures_paused && !is_deep_sleep && !instrument_mode;
         }
 
         // If a new custom gesture finished recording, notify UI
