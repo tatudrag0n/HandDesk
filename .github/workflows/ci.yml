@@ -4,8 +4,8 @@ on:
   push:
     branches: [main, "fix/**"]
   pull_request:
-  # Release build is manual only: it takes 20+ min on hosted runners
-  # (wgpu/egui + opt-level 3), so it is not part of the required check.
+  # Release build is manual only: it is heavy on hosted runners
+  # (wgpu/egui), so it is not part of the required check.
   workflow_dispatch:
 
 permissions:
@@ -24,22 +24,40 @@ jobs:
         run: cargo test --workspace
       # cargo test already compiles every crate and test target, so a
       # separate cargo check step only doubles CI time on hosted runners.
-      - name: Build release (manual dispatch only)
-        if: github.event_name == 'workflow_dispatch'
+
+  # Separate job so the release build does not share a runner (and its
+  # memory) with the debug test build. A combined run starved the
+  # hosted runner and lost communication after ~44 min.
+  release:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release
+      - name: Build release
         env:
+          # Trial artifact profile: inference runs in ONNX Runtime, so
+          # opt-level 2 / no LTO keeps build time and memory sane on
+          # hosted runners without hurting the tracking path.
           CARGO_PROFILE_RELEASE_LTO: "false"
-          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
-        run: cargo build --release -p handdesk
-      - name: Package artifact (manual dispatch only)
-        if: github.event_name == 'workflow_dispatch'
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "8"
+          CARGO_PROFILE_RELEASE_OPT_LEVEL: "2"
+          CARGO_PROFILE_RELEASE_DEBUG: "false"
+          CARGO_INCREMENTAL: "false"
+        run: cargo build --release -p handdesk -j 3
+      - name: Package artifact
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item target/release/handdesk.exe dist/
           Copy-Item -Recurse models dist/models
           Copy-Item LICENSE-MIT, LICENSE-APACHE, NOTICE, README.md dist/
-      - name: Upload artifact (manual dispatch only)
-        if: github.event_name == 'workflow_dispatch'
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: handdesk-windows-x64
