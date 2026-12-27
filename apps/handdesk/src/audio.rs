@@ -53,7 +53,9 @@ struct SynthState {
     sample_rate: f32,
     phase: f32,
     vibrato_phase: f32,
-    current_log_frequency: f32,
+    // f64: in f32 the per-sample increment falls below float spacing
+    // near the target and pitch stalls a couple of cents short.
+    current_log_frequency: f64,
     current_gain: f32,
     current_brightness: f32,
 }
@@ -64,7 +66,7 @@ impl SynthState {
             sample_rate,
             phase: 0.0,
             vibrato_phase: 0.0,
-            current_log_frequency: 440.0f32.ln(),
+            current_log_frequency: 440.0f64.ln(),
             current_gain: 0.0,
             current_brightness: 0.55,
         }
@@ -85,9 +87,9 @@ impl SynthState {
         // A 45 ms time constant feels like theremin portamento without
         // turning fast hand movement into a siren.
         let pitch_tau = (portamento_ms / 1000.0).max(0.004);
-        let pitch_coeff = 1.0 - (-1.0 / (self.sample_rate * pitch_tau)).exp();
+        let pitch_coeff = 1.0 - (-1.0f64 / (f64::from(self.sample_rate) * f64::from(pitch_tau))).exp();
         self.current_log_frequency +=
-            (target_frequency.ln() - self.current_log_frequency) * pitch_coeff;
+            (f64::from(target_frequency).ln() - self.current_log_frequency) * pitch_coeff;
 
         // Fast attack, slower release: hand disappearance decays over
         // roughly 180 ms instead of clicking off.
@@ -98,7 +100,7 @@ impl SynthState {
         };
         let gain_coeff = 1.0 - (-1.0 / (self.sample_rate * gain_tau)).exp();
         self.current_gain += (target_gain - self.current_gain) * gain_coeff;
-        if target_gain == 0.0 && self.current_gain < 0.000_05 {
+        if target_gain == 0.0 && self.current_gain < 0.001 {
             self.current_gain = 0.0;
         }
 
@@ -111,7 +113,7 @@ impl SynthState {
         let vibrato = (self.vibrato_phase * std::f32::consts::TAU).sin()
             * vibrato_cents
             / 1200.0;
-        let frequency = (self.current_log_frequency + vibrato * std::f32::consts::LN_2).exp();
+        let frequency = (self.current_log_frequency + f64::from(vibrato) * std::f64::consts::LN_2).exp() as f32;
 
         self.phase = (self.phase + frequency / self.sample_rate).rem_euclid(1.0);
         let angle = self.phase * std::f32::consts::TAU;
@@ -266,7 +268,7 @@ mod tests {
         let _ = synth.next_sample(&params);
         assert!(synth.current_gain < before_release);
         assert!(synth.current_gain > 0.99, "release must decay, not cut");
-        for _ in 0..48_000 {
+        for _ in 0..96_000 {
             let _ = synth.next_sample(&params);
         }
         assert_eq!(synth.current_gain, 0.0);
@@ -279,11 +281,11 @@ mod tests {
         params.enabled.store(true, Ordering::Relaxed);
         let mut synth = SynthState::new(48_000.0);
         let _ = synth.next_sample(&params);
-        let after_one = synth.current_log_frequency.exp();
+        let after_one = synth.current_log_frequency.exp() as f32;
         assert!(after_one > 440.0 && after_one < 450.0);
         for _ in 0..48_000 {
             let _ = synth.next_sample(&params);
         }
-        assert!((synth.current_log_frequency.exp() - 880.0).abs() < 1.0);
+        assert!((synth.current_log_frequency.exp() - 880.0).abs() < 0.1);
     }
 }

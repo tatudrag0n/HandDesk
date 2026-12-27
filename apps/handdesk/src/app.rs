@@ -379,13 +379,13 @@ impl eframe::App for HandDeskApp {
                     for mode in [AppMode::Shortcut, AppMode::Instrument] {
                         let selected = self.config.mode == mode;
                         let label = match mode {
-                            AppMode::Shortcut => "ショートカット",
-                            AppMode::Instrument => "🎵 楽器",
+                            AppMode::Shortcut => mode.display_name().to_string(),
+                            AppMode::Instrument => format!("🎵 {}", mode.display_name()),
                         };
                         if ui
                             .add(
                                 egui::Button::new(
-                                    egui::RichText::new(label)
+                                    egui::RichText::new(&label)
                                         .color(if selected {
                                             Color32::from_rgb(18, 20, 24)
                                         } else {
