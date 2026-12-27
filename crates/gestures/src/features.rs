@@ -30,6 +30,14 @@ pub struct HandFeatures {
     pub curls: [FingerCurl; 5],
     /// Normalized curl ratio (1.0 = fully straight/extended, 0.0 = completely curled)
     pub curl_ratios: [f32; 5],
+    /// Reach ratio per finger: wrist-to-tip distance divided by
+    /// (wrist-to-MCP distance + full bone chain length). ~1.0 when the
+    /// finger points away from the wrist fully extended; drops toward
+    /// ~0.3 when the finger is folded back at the MCP joint even if the
+    /// finger itself stays straight. Curl ratio alone cannot see that
+    /// case (a straight finger folded at the knuckle still scores ~1.0),
+    /// which caused Peace signs to be read as OpenPalm.
+    pub reach_ratios: [f32; 5],
     /// Distances from thumb tip to other fingertips [Index, Middle, Ring, Pinky] (normalized by palm scale)
     pub thumb_to_fingertip_dists: [f32; 4],
     /// Distances from wrist to fingertips [Thumb, Index, Middle, Ring, Pinky] (normalized by palm scale)
@@ -71,6 +79,7 @@ pub fn extract_hand_features(landmarks: &[Point3; 21]) -> HandFeatures {
 
     let mut curls = [FingerCurl::Curled; 5];
     let mut curl_ratios = [0.0f32; 5];
+    let mut reach_ratios = [0.0f32; 5];
     let mut open_finger_count = 0;
 
     for (i, &(mcp_idx, pip_idx, dip_idx, tip_idx)) in finger_chains.iter().enumerate() {
@@ -92,6 +101,17 @@ pub fn extract_hand_features(landmarks: &[Point3; 21]) -> HandFeatures {
 
         curl_ratios[i] = ratio;
 
+        // Reach: how far the tip actually gets from the wrist relative to
+        // the maximum possible (wrist->MCP plus the whole chain). Folding
+        // at the MCP knuckle with a straight finger keeps `ratio` near 1.0
+        // but collapses reach, so both signals gate the Open state below.
+        let max_reach = dist3d(&wrist, &mcp) + segment_sum;
+        reach_ratios[i] = if max_reach > 1e-4 {
+            (dist3d(&wrist, &tip) / max_reach).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+
         // Thumb has different mechanics than the 4 fingers
         if i == 0 {
             // Thumb
@@ -105,11 +125,16 @@ pub fn extract_hand_features(landmarks: &[Point3; 21]) -> HandFeatures {
                 curls[i] = FingerCurl::Curled;
             }
         } else {
-            // Index, Middle, Ring, Pinky
-            if ratio > 0.73 {
+            // Index, Middle, Ring, Pinky.
+            // Open requires BOTH a straight chain (ratio) and the tip
+            // actually reaching away from the wrist (reach). Thresholds:
+            // extended fingers score reach ~0.9-1.0 even slightly bent;
+            // a finger folded at the MCP knuckle scores ~0.3-0.55.
+            // 0.70 / 0.58 sit in the empty band between those clusters.
+            if ratio > 0.73 && reach_ratios[i] > 0.70 {
                 curls[i] = FingerCurl::Open;
                 open_finger_count += 1;
-            } else if ratio > 0.52 {
+            } else if ratio > 0.52 && reach_ratios[i] >= 0.58 {
                 curls[i] = FingerCurl::HalfCurled;
             } else {
                 curls[i] = FingerCurl::Curled;
@@ -163,6 +188,7 @@ pub fn extract_hand_features(landmarks: &[Point3; 21]) -> HandFeatures {
     HandFeatures {
         curls,
         curl_ratios,
+        reach_ratios,
         thumb_to_fingertip_dists,
         wrist_to_fingertip_dists,
         palm_scale,

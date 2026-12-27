@@ -343,3 +343,81 @@ fn test_resting_hands_never_trigger_clap() {
         assert!(!s.is_double_clap, "Resting hands must NEVER false-trigger a clap");
     }
 }
+
+/// Fold a finger at the MCP knuckle only, keeping the finger itself
+/// straight (pointing back down toward the wrist). This is how ring and
+/// pinky often look in a real Peace sign; curl ratio stays ~1.0, so this
+/// used to be misread as an open finger (Peace -> OpenPalm).
+fn fold_at_mcp(lm: &mut [Point3; 21], mcp: usize, pip: usize, dip: usize, tip: usize) {
+    let m = lm[mcp];
+    let (p, d, t) = (lm[pip], lm[dip], lm[tip]);
+    let seg = |a: Point3, b: Point3| ((a.x - b.x).powi(2) + (a.y - b.y).powi(2)).sqrt();
+    let (l1, l2, l3) = (seg(m, p), seg(p, d), seg(d, t));
+    // Straight chain rotated 180 degrees at the knuckle: back toward wrist (+y).
+    lm[pip] = Point3::new(m.x, m.y + l1, 0.0);
+    lm[dip] = Point3::new(m.x, m.y + l1 + l2, 0.0);
+    lm[tip] = Point3::new(m.x, m.y + l1 + l2 + l3, 0.0);
+}
+
+#[test]
+fn test_peace_with_knuckle_folded_ring_pinky() {
+    let mut landmarks = make_extended_hand();
+    fold_at_mcp(&mut landmarks, 13, 14, 15, 16);
+    fold_at_mcp(&mut landmarks, 17, 18, 19, 20);
+
+    let features = extract_hand_features(&landmarks);
+    // The folded fingers are straight, so curl ratio alone says "open"...
+    assert!(features.curl_ratios[Finger::Ring as usize] > 0.9);
+    // ...but reach exposes the fold.
+    assert!(features.reach_ratios[Finger::Ring as usize] < 0.58);
+    assert_eq!(features.curls[Finger::Ring as usize], FingerCurl::Curled);
+    assert_eq!(features.curls[Finger::Pinky as usize], FingerCurl::Curled);
+
+    let (gesture, _) = classify_builtin_gesture(&features, &landmarks).unwrap();
+    assert_eq!(gesture, BuiltinGesture::Peace);
+}
+
+#[test]
+fn test_three_fingers_with_knuckle_folded_pinky() {
+    let mut landmarks = make_extended_hand();
+    fold_at_mcp(&mut landmarks, 17, 18, 19, 20);
+    let features = extract_hand_features(&landmarks);
+    let (gesture, _) = classify_builtin_gesture(&features, &landmarks).unwrap();
+    assert_eq!(gesture, BuiltinGesture::ThreeFingers);
+}
+
+#[test]
+fn test_point_with_knuckle_folded_others() {
+    let mut landmarks = make_extended_hand();
+    fold_at_mcp(&mut landmarks, 9, 10, 11, 12);
+    fold_at_mcp(&mut landmarks, 13, 14, 15, 16);
+    fold_at_mcp(&mut landmarks, 17, 18, 19, 20);
+    let features = extract_hand_features(&landmarks);
+    let (gesture, _) = classify_builtin_gesture(&features, &landmarks).unwrap();
+    assert_eq!(gesture, BuiltinGesture::Point);
+}
+
+#[test]
+fn test_four_fingers_thumb_tucked() {
+    let mut landmarks = make_extended_hand();
+    // Tuck thumb across the palm so it is not extended.
+    landmarks[3] = Point3::new(0.50, 0.70, 0.0);
+    landmarks[4] = Point3::new(0.54, 0.68, 0.0);
+    let features = extract_hand_features(&landmarks);
+    let (gesture, _) = classify_builtin_gesture(&features, &landmarks).unwrap();
+    assert_eq!(gesture, BuiltinGesture::FourFingers);
+}
+
+#[test]
+fn test_open_palm_slightly_bent_still_open() {
+    let mut landmarks = make_extended_hand();
+    // Bend every fingertip segment slightly (relaxed open hand).
+    for tip in [8usize, 12, 16, 20] {
+        landmarks[tip].x += 0.02;
+        landmarks[tip].y += 0.03;
+    }
+    let features = extract_hand_features(&landmarks);
+    assert!(features.open_finger_count >= 4);
+    let (gesture, _) = classify_builtin_gesture(&features, &landmarks).unwrap();
+    assert_eq!(gesture, BuiltinGesture::OpenPalm);
+}

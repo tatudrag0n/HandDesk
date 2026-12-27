@@ -57,25 +57,25 @@ impl BuiltinGesture {
 
     pub fn display_name(&self) -> &'static str {
         match self {
-            BuiltinGesture::Fist => "Fist ✊",
-            BuiltinGesture::OpenPalm => "Open Palm 🖐",
-            BuiltinGesture::Point => "Point ☝",
-            BuiltinGesture::Pinch => "Pinch 🤏",
-            BuiltinGesture::Peace => "Peace ✌",
-            BuiltinGesture::ThumbsUp => "Thumbs Up 👍",
-            BuiltinGesture::ThumbsDown => "Thumbs Down 👎",
-            BuiltinGesture::OkSign => "OK Sign 👌",
-            BuiltinGesture::TwoFingers => "Two Fingers ✌",
-            BuiltinGesture::ThreeFingers => "Three Fingers 🤟",
-            BuiltinGesture::FourFingers => "Four Fingers 🖐",
-            BuiltinGesture::ThumbPinky => "Thumb & Pinky 🤙",
-            BuiltinGesture::SwipeLeft => "Swipe Left 👈",
-            BuiltinGesture::SwipeRight => "Swipe Right 👉",
-            BuiltinGesture::SwipeUp => "Swipe Up 👆",
-            BuiltinGesture::SwipeDown => "Swipe Down 👇",
-            BuiltinGesture::HandWave => "Hand Wave 👋",
-            BuiltinGesture::MoveCloser => "Push Forward 🫸",
-            BuiltinGesture::MoveFarther => "Pull Back 🫷",
+            BuiltinGesture::Fist => "グー ✊",
+            BuiltinGesture::OpenPalm => "パー 🖐",
+            BuiltinGesture::Point => "ポイント ☝",
+            BuiltinGesture::Pinch => "ピンチ 🤏",
+            BuiltinGesture::Peace => "ピース ✌",
+            BuiltinGesture::ThumbsUp => "親指立て 👍",
+            BuiltinGesture::ThumbsDown => "親指下げ 👎",
+            BuiltinGesture::OkSign => "OKサイン 👌",
+            BuiltinGesture::TwoFingers => "2本指 ✌",
+            BuiltinGesture::ThreeFingers => "3本指 🤟",
+            BuiltinGesture::FourFingers => "4本指 🖐",
+            BuiltinGesture::ThumbPinky => "親指と小指 🤙",
+            BuiltinGesture::SwipeLeft => "左スワイプ 👈",
+            BuiltinGesture::SwipeRight => "右スワイプ 👉",
+            BuiltinGesture::SwipeUp => "上スワイプ 👆",
+            BuiltinGesture::SwipeDown => "下スワイプ 👇",
+            BuiltinGesture::HandWave => "手を振る 👋",
+            BuiltinGesture::MoveCloser => "前に押し出す 🫸",
+            BuiltinGesture::MoveFarther => "手前に引く 🫷",
         }
     }
 
@@ -145,11 +145,20 @@ pub fn classify_builtin_gesture(
 
     let thumb_ratio = features.curl_ratios[Finger::Thumb as usize];
     let thumb_extended = features.curls[Finger::Thumb as usize] == FingerCurl::Open || thumb_ratio >= 0.70;
-    let index_extended = curls[Finger::Index as usize] == FingerCurl::Open || index_ratio >= 0.68;
-    let middle_extended = curls[Finger::Middle as usize] == FingerCurl::Open || middle_ratio >= 0.68;
-    let ring_extended = curls[Finger::Ring as usize] == FingerCurl::Open || ring_ratio >= 0.65;
+    // "Extended" must also reach away from the wrist: a straight finger
+    // folded at the knuckle (typical ring/pinky in a Peace sign) has a
+    // high curl ratio but low reach, and previously counted as extended,
+    // pushing Peace into OpenPalm.
+    let reaches = |f: Finger| features.reach_ratios[f as usize] >= 0.68;
+    let index_extended = curls[Finger::Index as usize] == FingerCurl::Open
+        || (index_ratio >= 0.68 && reaches(Finger::Index));
+    let middle_extended = curls[Finger::Middle as usize] == FingerCurl::Open
+        || (middle_ratio >= 0.68 && reaches(Finger::Middle));
+    let ring_extended = curls[Finger::Ring as usize] == FingerCurl::Open
+        || (ring_ratio >= 0.65 && reaches(Finger::Ring));
     let pinky_ratio = features.curl_ratios[Finger::Pinky as usize];
-    let pinky_extended = curls[Finger::Pinky as usize] == FingerCurl::Open || pinky_ratio >= 0.65;
+    let pinky_extended = curls[Finger::Pinky as usize] == FingerCurl::Open
+        || (pinky_ratio >= 0.65 && reaches(Finger::Pinky));
 
     // 2. Pinch: Thumb tip and Index tip touching, while Index is reaching out (NOT curled into a fist)
     if dists[0] < 0.28 && curls[Finger::Index as usize] != FingerCurl::Curled {
@@ -162,29 +171,19 @@ pub fn classify_builtin_gesture(
         return Some((BuiltinGesture::ThumbPinky, 0.92));
     }
 
-    // 4. Point: Index is open, other 3 fingers are NOT open
-    if index_extended
-        && curls[Finger::Middle as usize] != FingerCurl::Open
-        && curls[Finger::Ring as usize] != FingerCurl::Open
-        && curls[Finger::Pinky as usize] != FingerCurl::Open
-        && index_ratio > middle_ratio + 0.12
-    {
+    // 4. Point: Index extended, other 3 fingers not extended
+    if index_extended && !middle_extended && !ring_extended && !pinky_extended {
         return Some((BuiltinGesture::Point, 0.92));
     }
 
-    // 5. Three Fingers: Index, Middle, Ring open, Pinky curled
-    if index_extended && middle_extended && ring_extended && (pinky_curled || pinky_ratio < 0.45) {
+    // 5. Three Fingers: Index, Middle, Ring extended, Pinky not extended
+    if index_extended && middle_extended && ring_extended && !pinky_extended {
         return Some((BuiltinGesture::ThreeFingers, 0.90));
     }
 
-    // 6. Peace (V-Sign): Index and Middle are open/extended, while Ring and Pinky are NOT open
-    if index_extended
-        && middle_extended
-        && curls[Finger::Ring as usize] != FingerCurl::Open
-        && curls[Finger::Pinky as usize] != FingerCurl::Open
-        && index_ratio > ring_ratio + 0.12
-        && middle_ratio > ring_ratio + 0.12
-    {
+    // 6. Peace (V-Sign): Index and Middle extended, Ring and Pinky not
+    // extended (folded at the knuckle counts as not extended via reach).
+    if index_extended && middle_extended && !ring_extended && !pinky_extended {
         return Some((BuiltinGesture::Peace, 0.90));
     }
 
@@ -207,4 +206,47 @@ pub fn classify_builtin_gesture(
     }
 
     None
+}
+
+/// Japanese display name for a stored gesture ID string.
+///
+/// IDs stay in English in config files ("Peace", "BothOpenPalm",
+/// "Left: Fist + Right: Point", "(None)"); this only maps them for UI
+/// display. Unknown IDs (custom gesture names) pass through unchanged.
+pub fn gesture_id_display_name(id: &str) -> String {
+    if id == "(None)" || id == "None" || id.is_empty() {
+        return "（なし）".to_string();
+    }
+    if let Some(rest) = id.strip_prefix("Left: ") {
+        if let Some((left, right)) = rest.split_once(" + Right: ") {
+            return format!(
+                "左: {} ＋ 右: {}",
+                gesture_id_display_name(left),
+                gesture_id_display_name(right)
+            );
+        }
+    }
+    if let Some(rest) = id.strip_prefix("Both: ") {
+        return format!("両手: {}", gesture_id_display_name(rest));
+    }
+    if let Some(rest) = id.strip_prefix("Both") {
+        if BuiltinGesture::all().iter().any(|b| format!("{:?}", b) == rest) {
+            return format!("両手{}", gesture_id_display_name(rest));
+        }
+    }
+    for b in BuiltinGesture::all() {
+        if format!("{:?}", b) == id {
+            return b.display_name().to_string();
+        }
+    }
+    // Bimanual / dynamic IDs that are not BuiltinGesture variants.
+    match id {
+        "BimanualPinchZoom" => "両手ピンチズーム".to_string(),
+        "DoubleClap" => "ダブルクラップ".to_string(),
+        "ContinuousVolume" => "連続音量".to_string(),
+        "ContinuousScroll" => "連続スクロール".to_string(),
+        "ContinuousScrub" => "連続シーク".to_string(),
+        "ContinuousZoom" => "連続ズーム".to_string(),
+        _ => id.to_string(),
+    }
 }
