@@ -183,13 +183,13 @@ fn test_bimanual_pinch_zoom_continuous() {
     // Pulling away -> zoom in tick
     let ev1 = dispatcher.update(&hf, &gestures, Some(&bi_state), 1.0);
     assert_eq!(ev1.len(), 1);
-    assert!(ev1[0].gesture_name.contains("Zoom In"));
+    assert!(ev1[0].gesture_name.contains("ズームイン"));
 
     // Pushing together -> zoom out tick
     bi_state.zoom_ticks = -1;
     let ev2 = dispatcher.update(&hf, &gestures, Some(&bi_state), 1.05);
     assert_eq!(ev2.len(), 1);
-    assert!(ev2[0].gesture_name.contains("Zoom Out"));
+    assert!(ev2[0].gesture_name.contains("ズームアウト"));
 }
 
 #[test]
