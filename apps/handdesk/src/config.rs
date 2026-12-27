@@ -33,6 +33,14 @@ fn default_match_threshold() -> f32 {
     0.75
 }
 
+fn default_trigger_hold_ms() -> f32 {
+    gestures::DEFAULT_TRIGGER_HOLD_MS
+}
+
+fn default_release_hold_ms() -> f32 {
+    gestures::DEFAULT_RELEASE_HOLD_MS
+}
+
 fn default_cursor_enabled() -> bool {
     // Off by default: cursor control is opt-in from Settings.
     false
@@ -326,6 +334,13 @@ pub struct AppConfig {
     pub right_hand_color: [u8; 3],
     #[serde(default = "default_match_threshold")]
     pub gesture_match_threshold: f32,
+    /// How long a pose must be held continuously before it fires (ms).
+    /// Time-based, so it does not change with camera fps.
+    #[serde(default = "default_trigger_hold_ms")]
+    pub gesture_trigger_hold_ms: f32,
+    /// How long an active pose survives classification dropouts (ms).
+    #[serde(default = "default_release_hold_ms")]
+    pub gesture_release_hold_ms: f32,
     #[serde(default = "default_cursor_enabled")]
     pub enable_cursor_control: bool,
     #[serde(default = "default_cursor_speed")]
@@ -413,13 +428,18 @@ impl Default for AppConfig {
             fingertip_radius: 7.5,
             bone_thickness: 2.5,
             smoothing: OneEuroParams {
-                min_cutoff: 0.8,
+                // Slightly stronger stationary smoothing than the old
+                // 0.8: landmark jitter near a pose boundary was flipping
+                // classifications. Beta keeps fast motion responsive.
+                min_cutoff: 0.7,
                 beta: 2.0,
                 d_cutoff: 1.0,
             },
             left_hand_color: [0, 220, 255],   // Cyan for left hand
             right_hand_color: [255, 120, 0],  // Orange for right hand
             gesture_match_threshold: 0.75,
+            gesture_trigger_hold_ms: gestures::DEFAULT_TRIGGER_HOLD_MS,
+            gesture_release_hold_ms: gestures::DEFAULT_RELEASE_HOLD_MS,
             enable_cursor_control: false,
             cursor_speed: 1.2,
             cursor_acceleration: 1.3,
@@ -505,6 +525,12 @@ pub fn load_config() -> AppConfig {
                         }
                         if cfg.gesture_match_threshold < 0.50 || cfg.gesture_match_threshold > 0.95 {
                             cfg.gesture_match_threshold = 0.75;
+                        }
+                        if !(0.0..=1000.0).contains(&cfg.gesture_trigger_hold_ms) {
+                            cfg.gesture_trigger_hold_ms = gestures::DEFAULT_TRIGGER_HOLD_MS;
+                        }
+                        if !(0.0..=1000.0).contains(&cfg.gesture_release_hold_ms) {
+                            cfg.gesture_release_hold_ms = gestures::DEFAULT_RELEASE_HOLD_MS;
                         }
                         if cfg.cursor_speed < 0.2 || cfg.cursor_speed > 5.0 {
                             cfg.cursor_speed = 1.2;

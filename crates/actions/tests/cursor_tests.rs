@@ -28,6 +28,7 @@ fn make_gesture(builtin: BuiltinGesture, is_new: bool) -> DetectedGesture {
         id: GestureId::Builtin(builtin),
         confidence: 0.95,
         hold_frames: 1,
+        hold_ms: 0.0,
         is_newly_triggered: is_new,
     }
 }

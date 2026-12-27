@@ -1,4 +1,14 @@
 //! Temporal gesture debouncing and hysteresis state machine.
+//!
+//! Timing is wall-clock based (milliseconds), not frame-count based:
+//! the old frame-count version required only 2 frames (~66ms at
+//! 30fps, ~33ms at 60fps), so a transient misclassification during a
+//! pose transition fired immediately, and the effective hold time
+//! changed with camera fps. Now a candidate pose must be held
+//! continuously for `trigger_hold_ms` (default 180ms) before it
+//! activates, and an active pose survives dropouts shorter than
+//! `release_hold_ms` (default 120ms) so single-frame classification
+//! gaps do not release/retrigger it.
 
 /// Identifier for any recognized gesture (either built-in or custom).
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -23,127 +33,137 @@ impl GestureId {
 pub struct DetectedGesture {
     pub id: GestureId,
     pub confidence: f32,
+    /// Frames since activation (kept for dispatcher hold checks).
     pub hold_frames: usize,
+    /// Milliseconds since activation.
+    pub hold_ms: f32,
     pub is_newly_triggered: bool,
 }
 
-/// Debouncer that filters noisy single-frame flickers.
+pub const DEFAULT_TRIGGER_HOLD_MS: f32 = 180.0;
+pub const DEFAULT_RELEASE_HOLD_MS: f32 = 120.0;
+
+/// Debouncer that filters noisy transient classifications.
 #[derive(Debug, Clone)]
 pub struct GestureDebouncer {
     candidate: Option<GestureId>,
-    candidate_frames: usize,
+    candidate_since_sec: f32,
     active_gesture: Option<GestureId>,
     active_confidence: f32,
+    active_since_sec: f32,
     hold_frames: usize,
-    release_counter: usize,
-    min_trigger_frames: usize,
-    max_release_frames: usize,
+    missing_since_sec: Option<f32>,
+    trigger_hold_ms: f32,
+    release_hold_ms: f32,
+    last_now_sec: f32,
 }
 
 impl GestureDebouncer {
-    pub fn new(min_trigger_frames: usize, max_release_frames: usize) -> Self {
+    pub fn new(trigger_hold_ms: f32, release_hold_ms: f32) -> Self {
         Self {
             candidate: None,
-            candidate_frames: 0,
+            candidate_since_sec: 0.0,
             active_gesture: None,
             active_confidence: 0.0,
+            active_since_sec: 0.0,
             hold_frames: 0,
-            release_counter: 0,
-            min_trigger_frames: min_trigger_frames.max(1),
-            max_release_frames: max_release_frames.max(1),
+            missing_since_sec: None,
+            trigger_hold_ms: trigger_hold_ms.clamp(0.0, 2000.0),
+            release_hold_ms: release_hold_ms.clamp(0.0, 2000.0),
+            last_now_sec: 0.0,
         }
+    }
+
+    pub fn set_timing(&mut self, trigger_hold_ms: f32, release_hold_ms: f32) {
+        self.trigger_hold_ms = trigger_hold_ms.clamp(0.0, 2000.0);
+        self.release_hold_ms = release_hold_ms.clamp(0.0, 2000.0);
+    }
+
+    pub fn trigger_hold_ms(&self) -> f32 {
+        self.trigger_hold_ms
+    }
+
+    pub fn release_hold_ms(&self) -> f32 {
+        self.release_hold_ms
     }
 
     pub fn reset(&mut self) {
         self.candidate = None;
-        self.candidate_frames = 0;
         self.active_gesture = None;
         self.active_confidence = 0.0;
         self.hold_frames = 0;
-        self.release_counter = 0;
+        self.missing_since_sec = None;
     }
 
-    /// Process a raw classified gesture candidate for the current frame.
-    pub fn update(
+    fn active_output(&mut self, now_sec: f32, newly: bool) -> Option<DetectedGesture> {
+        self.active_gesture.as_ref().map(|g| DetectedGesture {
+            id: g.clone(),
+            confidence: self.active_confidence,
+            hold_frames: self.hold_frames,
+            hold_ms: ((now_sec - self.active_since_sec).max(0.0)) * 1000.0,
+            is_newly_triggered: newly,
+        })
+    }
+
+    /// Process a raw classified gesture candidate at `now_sec`
+    /// (monotonic seconds, same clock as the pipeline timestamp).
+    pub fn update_at(
         &mut self,
         raw_gesture: Option<GestureId>,
         confidence: f32,
+        now_sec: f32,
     ) -> Option<DetectedGesture> {
+        // Guard against a restarted clock: never let time run backwards.
+        let now_sec = now_sec.max(self.last_now_sec);
+        self.last_now_sec = now_sec;
+
         match raw_gesture {
             Some(gesture) => {
-                self.release_counter = 0;
+                self.missing_since_sec = None;
 
                 if self.active_gesture.as_ref() == Some(&gesture) {
-                    // Continuing already active gesture
                     self.hold_frames += 1;
                     self.active_confidence = confidence;
-                    return Some(DetectedGesture {
-                        id: gesture,
-                        confidence,
-                        hold_frames: self.hold_frames,
-                        is_newly_triggered: false,
-                    });
+                    self.candidate = None;
+                    return self.active_output(now_sec, false);
                 }
 
-                // Check candidate accumulation
-                if self.candidate.as_ref() == Some(&gesture) {
-                    self.candidate_frames += 1;
-                    if self.candidate_frames >= self.min_trigger_frames {
-                        // Promoted to active gesture!
-                        self.active_gesture = Some(gesture.clone());
-                        self.active_confidence = confidence;
-                        self.hold_frames = 1;
-                        self.candidate = None;
-                        self.candidate_frames = 0;
-
-                        return Some(DetectedGesture {
-                            id: gesture,
-                            confidence,
-                            hold_frames: 1,
-                            is_newly_triggered: true,
-                        });
-                    }
-                } else {
-                    // New candidate started
-                    self.candidate = Some(gesture);
-                    self.candidate_frames = 1;
+                if self.candidate.as_ref() != Some(&gesture) {
+                    self.candidate = Some(gesture.clone());
+                    self.candidate_since_sec = now_sec;
                 }
 
-                // If an active gesture is still running, keep it alive during candidate buildup
-                if let Some(active) = &self.active_gesture {
+                let held_ms = (now_sec - self.candidate_since_sec).max(0.0) * 1000.0;
+                if held_ms >= self.trigger_hold_ms {
+                    self.active_gesture = Some(gesture);
+                    self.active_confidence = confidence;
+                    self.active_since_sec = now_sec;
+                    self.hold_frames = 1;
+                    self.candidate = None;
+                    return self.active_output(now_sec, true);
+                }
+
+                // Candidate still building up: keep any active gesture
+                // alive so a pose transition does not flicker off/on.
+                if self.active_gesture.is_some() {
                     self.hold_frames += 1;
-                    return Some(DetectedGesture {
-                        id: active.clone(),
-                        confidence: self.active_confidence,
-                        hold_frames: self.hold_frames,
-                        is_newly_triggered: false,
-                    });
+                    return self.active_output(now_sec, false);
                 }
-
                 None
             }
             None => {
-                // No gesture candidate in this frame
                 self.candidate = None;
-                self.candidate_frames = 0;
-
-                if let Some(active) = &self.active_gesture {
-                    self.release_counter += 1;
-                    if self.release_counter >= self.max_release_frames {
-                        // Gesture released
+                if self.active_gesture.is_some() {
+                    let since = *self.missing_since_sec.get_or_insert(now_sec);
+                    let missing_ms = (now_sec - since).max(0.0) * 1000.0;
+                    if missing_ms >= self.release_hold_ms {
                         self.active_gesture = None;
                         self.hold_frames = 0;
-                        self.release_counter = 0;
+                        self.missing_since_sec = None;
                         None
                     } else {
-                        // Tolerate brief single-frame drop
                         self.hold_frames += 1;
-                        Some(DetectedGesture {
-                            id: active.clone(),
-                            confidence: self.active_confidence,
-                            hold_frames: self.hold_frames,
-                            is_newly_triggered: false,
-                        })
+                        self.active_output(now_sec, false)
                     }
                 } else {
                     None
@@ -155,6 +175,6 @@ impl GestureDebouncer {
 
 impl Default for GestureDebouncer {
     fn default() -> Self {
-        Self::new(2, 3)
+        Self::new(DEFAULT_TRIGGER_HOLD_MS, DEFAULT_RELEASE_HOLD_MS)
     }
 }

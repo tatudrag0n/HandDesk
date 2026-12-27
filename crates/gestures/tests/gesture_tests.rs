@@ -146,32 +146,137 @@ fn test_custom_gesture_recording_and_matching() {
 }
 
 #[test]
-fn test_debouncer_eliminates_transient_flicker() {
-    let mut debouncer = GestureDebouncer::new(3, 2);
+fn test_debouncer_is_time_based_not_frame_based() {
+    // 180ms trigger hold / 120ms release hold.
+    let mut debouncer = GestureDebouncer::new(180.0, 120.0);
     let gesture = GestureId::Builtin(BuiltinGesture::Fist);
 
-    // Frame 1: Candidate seen once -> should NOT trigger yet
-    let out1 = debouncer.update(Some(gesture.clone()), 0.9);
-    assert!(out1.is_none());
+    // Seen at t=0 and t=100ms: not held long enough yet, even though
+    // that is already several frames at high fps.
+    assert!(debouncer.update_at(Some(gesture.clone()), 0.9, 0.0).is_none());
+    assert!(debouncer.update_at(Some(gesture.clone()), 0.9, 0.10).is_none());
 
-    // Frame 2: Candidate seen twice -> should NOT trigger yet
-    let out2 = debouncer.update(Some(gesture.clone()), 0.9);
-    assert!(out2.is_none());
-
-    // Frame 3: Candidate seen 3 times -> triggers!
-    let out3 = debouncer.update(Some(gesture.clone()), 0.9);
-    assert!(out3.is_some());
-    let det = out3.unwrap();
+    // At t=200ms the hold is satisfied and it triggers.
+    let det = debouncer
+        .update_at(Some(gesture.clone()), 0.9, 0.20)
+        .expect("held past trigger_hold_ms");
     assert_eq!(det.id, gesture);
     assert!(det.is_newly_triggered);
 
-    // Frame 4: Temporary 1-frame drop -> should stay active due to release hysteresis
-    let out4 = debouncer.update(None, 0.0);
-    assert!(out4.is_some(), "Single-frame drop should be sustained by debouncer");
+    // Brief 50ms dropout: release hysteresis keeps it active.
+    assert!(debouncer.update_at(None, 0.0, 0.25).is_some());
+    assert!(debouncer.update_at(None, 0.0, 0.30).is_some());
 
-    // Frame 5: Second drop frame -> now releases
-    let out5 = debouncer.update(None, 0.0);
-    assert!(out5.is_none(), "Double-frame drop should release gesture");
+    // Missing for 150ms total (> release hold): released.
+    assert!(debouncer.update_at(None, 0.0, 0.40).is_none());
+}
+
+#[test]
+fn test_debouncer_same_timing_at_any_fps() {
+    let gesture = GestureId::Builtin(BuiltinGesture::Peace);
+    for fps in [15.0f32, 30.0, 60.0, 120.0] {
+        let mut debouncer = GestureDebouncer::new(180.0, 120.0);
+        let mut triggered_at = None;
+        for frame in 0..=(fps as usize) {
+            let t = frame as f32 / fps;
+            if let Some(det) = debouncer.update_at(Some(gesture.clone()), 0.9, t) {
+                if det.is_newly_triggered {
+                    triggered_at = Some(t);
+                    break;
+                }
+            }
+        }
+        let t = triggered_at.expect("must trigger within 1s");
+        // Trigger time is ~180ms regardless of frame rate (within one frame).
+        assert!(
+            (0.18..=0.18 + 1.0 / fps + 0.001).contains(&t),
+            "fps={fps} triggered at {t}s"
+        );
+    }
+}
+
+#[test]
+fn test_debouncer_transient_misclassification_never_fires() {
+    // A wrong pose flashing for 100ms during a transition must not fire.
+    let mut debouncer = GestureDebouncer::new(180.0, 120.0);
+    let wrong = GestureId::Builtin(BuiltinGesture::OpenPalm);
+    for t in [0.0, 0.033, 0.066, 0.099] {
+        assert!(debouncer.update_at(Some(wrong.clone()), 0.9, t).is_none());
+    }
+    assert!(debouncer.update_at(None, 0.0, 0.132).is_none());
+}
+
+/// Half-curl a finger: each joint bends `bend_deg` further than the last,
+/// producing a claw-like finger between extended and folded.
+fn half_curl(lm: &mut [Point3; 21], mcp: usize, bend_deg: f32) {
+    let m = lm[mcp];
+    let seg = |a: Point3, b: Point3| ((a.x - b.x).powi(2) + (a.y - b.y).powi(2)).sqrt();
+    let lens = [
+        seg(lm[mcp], lm[mcp + 1]),
+        seg(lm[mcp + 1], lm[mcp + 2]),
+        seg(lm[mcp + 2], lm[mcp + 3]),
+    ];
+    let (mut x, mut y) = (m.x, m.y);
+    for (i, l) in lens.iter().enumerate() {
+        let th = (bend_deg * i as f32).to_radians();
+        x += th.sin() * l;
+        y -= th.cos() * l;
+        lm[mcp + 1 + i] = Point3::new(x, y, 0.0);
+    }
+}
+
+#[test]
+fn test_boundary_peace_palm_is_unknown_not_misclassified() {
+    // Ring/pinky half-curled: between Peace and OpenPalm. The scored
+    // classifier must refuse (unknown) instead of guessing either way.
+    let mut landmarks = make_extended_hand();
+    half_curl(&mut landmarks, 13, 55.0);
+    half_curl(&mut landmarks, 17, 55.0);
+    let features = extract_hand_features(&landmarks);
+    let scored = classify_scored(&features, &landmarks);
+    assert!(
+        scored.accepted.is_none(),
+        "boundary pose must be unknown, ranked={:?} margin={:.3}",
+        scored.ranked,
+        scored.margin()
+    );
+    assert!(classify_builtin_gesture(&features, &landmarks).is_none());
+}
+
+#[test]
+fn test_clear_poses_have_real_margin() {
+    // Clear Peace: top score high, margin over runner-up comfortable.
+    let mut landmarks = make_extended_hand();
+    fold_at_mcp(&mut landmarks, 13, 14, 15, 16);
+    fold_at_mcp(&mut landmarks, 17, 18, 19, 20);
+    let features = extract_hand_features(&landmarks);
+    let scored = classify_scored(&features, &landmarks);
+    assert_eq!(scored.top().unwrap().0, BuiltinGesture::Peace);
+    assert!(scored.top().unwrap().1 > 0.9);
+    assert!(scored.margin() > 0.15, "margin={:.3}", scored.margin());
+    assert_eq!(scored.accepted.unwrap().0, BuiltinGesture::Peace);
+}
+
+#[test]
+fn test_thumbs_up_beats_fist_by_margin() {
+    let mut landmarks = make_extended_hand();
+    curl_finger(&mut landmarks, 5, 6, 7, 8);
+    curl_finger(&mut landmarks, 9, 10, 11, 12);
+    curl_finger(&mut landmarks, 13, 14, 15, 16);
+    curl_finger(&mut landmarks, 17, 18, 19, 20);
+    // Thumb pointing straight up.
+    landmarks[1] = Point3::new(0.46, 0.75, 0.0);
+    landmarks[2] = Point3::new(0.44, 0.72, 0.0);
+    landmarks[3] = Point3::new(0.43, 0.62, 0.0);
+    landmarks[4] = Point3::new(0.42, 0.52, 0.0);
+    let features = extract_hand_features(&landmarks);
+    let scored = classify_scored(&features, &landmarks);
+    assert_eq!(
+        scored.accepted.map(|(g, _)| g),
+        Some(BuiltinGesture::ThumbsUp),
+        "ranked={:?}",
+        scored.ranked
+    );
 }
 
 #[test]
@@ -235,12 +340,14 @@ fn test_bimanual_pinch_zoom_detection() {
             id: GestureId::Builtin(BuiltinGesture::Pinch),
             confidence: 0.9,
             hold_frames: 2,
+            hold_ms: 0.0,
             is_newly_triggered: false,
         }),
         Some(DetectedGesture {
             id: GestureId::Builtin(BuiltinGesture::Pinch),
             confidence: 0.9,
             hold_frames: 2,
+            hold_ms: 0.0,
             is_newly_triggered: false,
         }),
     ];

@@ -25,6 +25,7 @@ fn dummy_gesture(builtin: BuiltinGesture, hold_frames: usize) -> DetectedGesture
         id: GestureId::Builtin(builtin),
         confidence: 0.9,
         hold_frames,
+        hold_ms: 0.0,
         is_newly_triggered: false,
     }
 }

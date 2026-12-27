@@ -9,9 +9,15 @@ pub mod features;
 pub mod motion;
 
 pub use bimanual::{matches_bimanual_rule, BimanualMotionState, BimanualMotionTracker};
-pub use classifier::{classify_builtin_gesture, gesture_id_display_name, BuiltinGesture};
+pub use classifier::{
+    classify_builtin_gesture, classify_scored, gesture_id_display_name, BuiltinGesture,
+    ScoredClassification, MIN_ACCEPT_MARGIN, MIN_ACCEPT_SCORE,
+};
 pub use custom::{compute_template_similarity, match_custom_gestures, CustomGestureTemplate, GestureRecorder};
-pub use debouncer::{DetectedGesture, GestureDebouncer, GestureId};
+pub use debouncer::{
+    DetectedGesture, GestureDebouncer, GestureId, DEFAULT_RELEASE_HOLD_MS,
+    DEFAULT_TRIGGER_HOLD_MS,
+};
 pub use dynamic::DynamicGestureTracker;
 pub use features::{dist3d, extract_hand_features, Finger, FingerCurl, HandFeatures};
 pub use motion::SingleHandMotionTracker;
@@ -30,6 +36,9 @@ pub struct GestureRecognitionEngine {
     bimanual_tracker: BimanualMotionTracker,
     recorder: Option<GestureRecorder>,
     custom_match_threshold: f32,
+    /// Synthetic clock for callers that pass timestamp 0 (tests/tools),
+    /// advanced by 1/30s per call so time-based debouncing still works.
+    fallback_clock_sec: f32,
 }
 
 impl GestureRecognitionEngine {
@@ -41,6 +50,7 @@ impl GestureRecognitionEngine {
             bimanual_tracker: BimanualMotionTracker::new(),
             recorder: None,
             custom_match_threshold: 0.75,
+            fallback_clock_sec: 0.0,
         }
     }
 
@@ -50,6 +60,13 @@ impl GestureRecognitionEngine {
 
     pub fn match_threshold(&self) -> f32 {
         self.custom_match_threshold
+    }
+
+    /// Set time-based debounce holds (trigger / release, milliseconds).
+    pub fn set_debounce_timing(&mut self, trigger_hold_ms: f32, release_hold_ms: f32) {
+        for d in &mut self.debouncers {
+            d.set_timing(trigger_hold_ms, release_hold_ms);
+        }
     }
 
     pub fn set_custom_templates(&mut self, templates: Vec<CustomGestureTemplate>) {
@@ -100,6 +117,12 @@ impl GestureRecognitionEngine {
     ) -> (HandFeatures, Option<DetectedGesture>) {
         let features = extract_hand_features(&hand.landmarks);
         let slot = hand.hand_index.min(1);
+        let timestamp_sec = if timestamp_sec > 0.0 {
+            timestamp_sec
+        } else {
+            self.fallback_clock_sec += 1.0 / 30.0;
+            self.fallback_clock_sec
+        };
 
         // If a recording session is active, sample this hand's features
         if let Some(recorder) = &mut self.recorder {
@@ -121,6 +144,7 @@ impl GestureRecognitionEngine {
                     id: GestureId::Builtin(dynamic_g),
                     confidence: conf,
                     hold_frames: 1,
+                    hold_ms: 0.0,
                     is_newly_triggered: true,
                 };
                 return (features, Some(detected));
@@ -141,8 +165,8 @@ impl GestureRecognitionEngine {
 
         // Apply temporal debouncing to avoid single-frame flickering
         let detected = match raw_match {
-            Some((gid, conf)) => self.debouncers[slot].update(Some(gid), conf),
-            None => self.debouncers[slot].update(None, 0.0),
+            Some((gid, conf)) => self.debouncers[slot].update_at(Some(gid), conf, timestamp_sec),
+            None => self.debouncers[slot].update_at(None, 0.0, timestamp_sec),
         };
 
         (features, detected)

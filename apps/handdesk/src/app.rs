@@ -63,6 +63,8 @@ impl HandDeskApp {
             config.max_hands,
             custom_templates.clone(),
             config.gesture_match_threshold,
+            config.gesture_trigger_hold_ms,
+            config.gesture_release_hold_ms,
             cursor_cfg,
             config.action_rules.clone(),
         );

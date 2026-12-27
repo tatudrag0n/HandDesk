@@ -152,7 +152,10 @@ impl HandTracker {
                     i,
                 )? {
                     Some(mut hand) => {
-                        // Apply smoothing
+                        // Apply One Euro smoothing. This is on the
+                        // classification path: gesture features are
+                        // extracted from these smoothed landmarks, so
+                        // jitter here directly affects pose stability.
                         if self.enable_smoothing {
                             let mut raw_arr = [[0.0f32; 3]; 21];
                             for (k, pt) in hand.landmarks.iter().enumerate() {

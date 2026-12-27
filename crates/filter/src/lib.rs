@@ -69,7 +69,10 @@ pub struct OneEuroParams {
 impl Default for OneEuroParams {
     fn default() -> Self {
         Self {
-            min_cutoff: 0.8,
+            // 0.7 (was 0.8): stronger stationary smoothing so landmark
+            // jitter near a pose boundary does not flip classification;
+            // beta restores responsiveness during deliberate motion.
+            min_cutoff: 0.7,
             beta: 2.0,
             d_cutoff: 1.0,
         }

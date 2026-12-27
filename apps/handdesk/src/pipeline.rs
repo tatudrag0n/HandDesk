@@ -57,6 +57,7 @@ pub enum TrackerControl {
     SetMaxHands(usize),
     SetSmoothing(OneEuroParams),
     SetMatchThreshold(f32),
+    SetDebounceTiming { trigger_hold_ms: f32, release_hold_ms: f32 },
     SetCursorConfig(CursorPipelineConfig),
     SetActionRules(Vec<GestureActionRule>),
     StartRecording { name: String, target_samples: usize },
@@ -109,6 +110,8 @@ impl PipelineHandle {
         max_hands: usize,
         initial_templates: Vec<CustomGestureTemplate>,
         initial_match_threshold: f32,
+        initial_trigger_hold_ms: f32,
+        initial_release_hold_ms: f32,
         cursor_cfg: CursorPipelineConfig,
         action_rules: Vec<GestureActionRule>,
     ) -> Self {
@@ -158,6 +161,8 @@ impl PipelineHandle {
                     max_hands,
                     initial_templates,
                     initial_match_threshold,
+                    initial_trigger_hold_ms,
+                    initial_release_hold_ms,
                     cursor_cfg,
                     action_rules,
                     running_inference,
@@ -347,6 +352,8 @@ fn run_inference_loop(
     mut max_hands: usize,
     initial_templates: Vec<CustomGestureTemplate>,
     initial_match_threshold: f32,
+    initial_trigger_hold_ms: f32,
+    initial_release_hold_ms: f32,
     cursor_cfg: CursorPipelineConfig,
     action_rules: Vec<GestureActionRule>,
     running: Arc<AtomicBool>,
@@ -370,6 +377,7 @@ fn run_inference_loop(
     let mut gesture_engine = GestureRecognitionEngine::new();
     gesture_engine.set_custom_templates(initial_templates);
     gesture_engine.set_match_threshold(initial_match_threshold);
+    gesture_engine.set_debounce_timing(initial_trigger_hold_ms, initial_release_hold_ms);
     let mut last_template_count = gesture_engine.custom_templates().len();
 
     let mut action_dispatcher = ActionDispatcher::new(action_rules);
@@ -419,6 +427,9 @@ fn run_inference_loop(
                 }
                 TrackerControl::SetMatchThreshold(th) => {
                     gesture_engine.set_match_threshold(th);
+                }
+                TrackerControl::SetDebounceTiming { trigger_hold_ms, release_hold_ms } => {
+                    gesture_engine.set_debounce_timing(trigger_hold_ms, release_hold_ms);
                 }
                 TrackerControl::SetCursorConfig(cfg) => {
                     cursor_cfg_enabled = cfg.enabled;

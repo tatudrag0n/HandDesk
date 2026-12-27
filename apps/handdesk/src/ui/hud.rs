@@ -81,7 +81,7 @@ impl HudOverlay {
                     .corner_radius(CornerRadius::same(6))
                     .inner_margin(Margin::same(10))
                     .show(ui, |ui| {
-                        ui.set_max_width(240.0);
+                        ui.set_max_width(300.0);
 
                         // FPS Counter & Cursor indicator
                         ui.horizontal(|ui| {
@@ -209,6 +209,46 @@ impl HudOverlay {
                                         .small()
                                         .monospace(),
                                     );
+
+                                    // Scored classification diagnostics:
+                                    // top candidate, runner-up, and the
+                                    // margin between them. Small margin =
+                                    // ambiguous frame, deliberately not
+                                    // fired (shown as 不明).
+                                    let scored =
+                                        gestures::classify_scored(&f, &hand.landmarks);
+                                    if let (Some((top_g, top_s)), Some((run_g, run_s))) =
+                                        (scored.top(), scored.runner_up())
+                                    {
+                                        let accepted = scored.accepted.is_some();
+                                        ui.label(
+                                            egui::RichText::new(format!(
+                                                "  候補1 {} {:.2} / 候補2 {} {:.2}",
+                                                top_g.display_name(),
+                                                top_s,
+                                                run_g.display_name(),
+                                                run_s
+                                            ))
+                                            .color(Color32::from_gray(190))
+                                            .small()
+                                            .monospace(),
+                                        );
+                                        ui.label(
+                                            egui::RichText::new(format!(
+                                                "  差 {:.2}（必要 {:.2}）→ {}",
+                                                scored.margin(),
+                                                gestures::MIN_ACCEPT_MARGIN,
+                                                if accepted { "採用" } else { "不明（発火しない）" }
+                                            ))
+                                            .color(if accepted {
+                                                Color32::from_rgb(120, 255, 160)
+                                            } else {
+                                                Color32::from_rgb(250, 200, 60)
+                                            })
+                                            .small()
+                                            .monospace(),
+                                        );
+                                    }
                                 }
 
                                 if let Some(Some(g)) = detected_gestures.get(idx) {

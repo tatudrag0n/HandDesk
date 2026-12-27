@@ -377,6 +377,47 @@ impl SettingsPanel {
             let _ = tracker_control_tx.send(TrackerControl::SetMatchThreshold(config.gesture_match_threshold));
         }
 
+        // Time-based debounce holds. Longer trigger hold = fewer
+        // misfires during pose transitions, but slower response.
+        ui.label(
+            egui::RichText::new("発火までの保持時間（長いほど誤判定が減る／反応は遅くなる）:")
+                .color(Color32::from_gray(150))
+                .small(),
+        );
+        if ui
+            .add(
+                Slider::new(&mut config.gesture_trigger_hold_ms, 50.0..=400.0)
+                    .step_by(10.0)
+                    .custom_formatter(|val, _| format!("{val:.0}ms")),
+            )
+            .changed()
+        {
+            changed = true;
+            let _ = tracker_control_tx.send(TrackerControl::SetDebounceTiming {
+                trigger_hold_ms: config.gesture_trigger_hold_ms,
+                release_hold_ms: config.gesture_release_hold_ms,
+            });
+        }
+        ui.label(
+            egui::RichText::new("解除までの猶予時間（判定が一瞬途切れても維持する）:")
+                .color(Color32::from_gray(150))
+                .small(),
+        );
+        if ui
+            .add(
+                Slider::new(&mut config.gesture_release_hold_ms, 0.0..=300.0)
+                    .step_by(10.0)
+                    .custom_formatter(|val, _| format!("{val:.0}ms")),
+            )
+            .changed()
+        {
+            changed = true;
+            let _ = tracker_control_tx.send(TrackerControl::SetDebounceTiming {
+                trigger_hold_ms: config.gesture_trigger_hold_ms,
+                release_hold_ms: config.gesture_release_hold_ms,
+            });
+        }
+
         ui.add_space(8.0);
         ui.separator();
 
