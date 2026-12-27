@@ -106,6 +106,45 @@ pub const PINCH_RELEASE_DISTANCE: f32 = 0.48;
 /// well under 0.40.
 pub const FIST_OPENNESS_THRESHOLD: f32 = 0.40;
 
+/// Timbre preset: harmonic stack character of the synth voice.
+/// Brightness (left-hand openness) still scales upper harmonics
+/// within each preset.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub enum InstrumentPreset {
+    Theremin,
+    Sine,
+    SoftLead,
+    Reed,
+}
+
+impl InstrumentPreset {
+    pub fn all() -> &'static [Self] {
+        &[Self::Theremin, Self::Sine, Self::SoftLead, Self::Reed]
+    }
+    pub fn display_name(self) -> &'static str {
+        match self {
+            Self::Theremin => "テルミン",
+            Self::Sine => "サイン",
+            Self::SoftLead => "柔らかいリード",
+            Self::Reed => "リード（奇数倍音）",
+        }
+    }
+    /// Stable index shared with the audio engine.
+    pub fn index(self) -> u32 {
+        match self {
+            Self::Theremin => 0,
+            Self::Sine => 1,
+            Self::SoftLead => 2,
+            Self::Reed => 3,
+        }
+    }
+}
+
+impl Default for InstrumentPreset {
+    fn default() -> Self { Self::Theremin }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct InstrumentSettings {
@@ -121,7 +160,15 @@ pub struct InstrumentSettings {
     pub gate_mode: InstrumentGateMode,
     pub vibrato_depth_cents: f32,
     pub portamento_ms: f32,
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub preset: InstrumentPreset,
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub delay_enabled: bool,
+    #[cfg_attr(feature = "serde", serde(default = "default_delay_mix"))]
+    pub delay_mix: f32,
 }
+
+fn default_delay_mix() -> f32 { 0.25 }
 
 impl Default for InstrumentSettings {
     fn default() -> Self {
@@ -138,6 +185,9 @@ impl Default for InstrumentSettings {
             gate_mode: InstrumentGateMode::Always,
             vibrato_depth_cents: 8.0,
             portamento_ms: 45.0,
+            preset: InstrumentPreset::Theremin,
+            delay_enabled: false,
+            delay_mix: default_delay_mix(),
         }
     }
 }
@@ -157,6 +207,7 @@ impl InstrumentSettings {
         self.default_volume = self.default_volume.clamp(0.0, 1.0);
         self.vibrato_depth_cents = self.vibrato_depth_cents.clamp(0.0, 50.0);
         self.portamento_ms = self.portamento_ms.clamp(0.0, 300.0);
+        self.delay_mix = self.delay_mix.clamp(0.0, 0.8);
         self
     }
 

@@ -16,6 +16,10 @@ struct SharedParams {
     brightness: AtomicU32,
     vibrato_depth_cents: AtomicU32,
     portamento_ms: AtomicU32,
+    /// Timbre preset index (gestures::InstrumentPreset::index).
+    preset: AtomicU32,
+    /// Delay wet mix 0..0.8; 0 disables the delay.
+    delay_mix: AtomicU32,
     enabled: AtomicBool,
     /// Remaining test-tone samples. The test tone bypasses the gate
     /// and hand tracking so the user can tell whether the audio path
@@ -33,6 +37,8 @@ impl SharedParams {
             brightness: AtomicU32::new(0.55f32.to_bits()),
             vibrato_depth_cents: AtomicU32::new(8.0f32.to_bits()),
             portamento_ms: AtomicU32::new(45.0f32.to_bits()),
+            preset: AtomicU32::new(0),
+            delay_mix: AtomicU32::new(0.0f32.to_bits()),
             enabled: AtomicBool::new(false),
             test_tone_samples: AtomicU32::new(0),
             test_tone_gain: AtomicU32::new(0.35f32.to_bits()),
@@ -41,6 +47,11 @@ impl SharedParams {
     }
 
     fn store(&self, frequency_hz: f32, gain: f32, brightness: f32, vibrato: f32, portamento: f32) {
+        self.store_full(frequency_hz, gain, brightness, vibrato, portamento, 0, 0.0);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn store_full(&self, frequency_hz: f32, gain: f32, brightness: f32, vibrato: f32, portamento: f32, preset: u32, delay_mix: f32) {
         self.frequency_hz
             .store(frequency_hz.clamp(20.0, 8_000.0).to_bits(), Ordering::Relaxed);
         self.gain
@@ -51,6 +62,9 @@ impl SharedParams {
             .store(vibrato.clamp(0.0, 50.0).to_bits(), Ordering::Relaxed);
         self.portamento_ms
             .store(portamento.clamp(0.0, 300.0).to_bits(), Ordering::Relaxed);
+        self.preset.store(preset.min(3), Ordering::Relaxed);
+        self.delay_mix
+            .store(delay_mix.clamp(0.0, 0.8).to_bits(), Ordering::Relaxed);
     }
 }
 
@@ -67,6 +81,10 @@ struct SynthState {
     current_log_frequency: f64,
     current_gain: f32,
     current_brightness: f32,
+    /// Preallocated feedback-delay line (0.28 s). Allocated once at
+    /// stream start; the callback only reads/writes samples.
+    delay_buffer: Vec<f32>,
+    delay_pos: usize,
 }
 
 impl SynthState {
@@ -78,6 +96,8 @@ impl SynthState {
             current_log_frequency: 440.0f64.ln(),
             current_gain: 0.0,
             current_brightness: 0.55,
+            delay_buffer: vec![0.0; (sample_rate * 0.28) as usize + 1],
+            delay_pos: 0,
         }
     }
 
@@ -154,21 +174,43 @@ impl SynthState {
         self.phase = (self.phase + frequency / self.sample_rate).rem_euclid(1.0);
         let angle = self.phase * std::f32::consts::TAU;
         let b = self.current_brightness;
-        // Theremin-leaning additive stack. Brightness raises upper
-        // harmonics; normalization keeps loudness roughly constant.
-        let harmonic_2 = 0.38 * b;
-        let harmonic_3 = 0.18 * b * b;
-        let harmonic_4 = 0.08 * b * b * b;
-        let norm = 1.0 + harmonic_2 + harmonic_3 + harmonic_4;
+        // Additive stack per timbre preset. Brightness (left-hand
+        // openness) raises upper harmonics within each preset;
+        // normalization keeps loudness roughly constant.
+        let (h2, h3, h4, h5) = match params.preset.load(Ordering::Relaxed) {
+            // Sine: almost pure, a trace of 2nd harmonic at full open.
+            1 => (0.06 * b, 0.0, 0.0, 0.0),
+            // Soft lead: rounder, stronger low harmonics.
+            2 => (0.55 * b, 0.30 * b * b, 0.10 * b * b * b, 0.0),
+            // Reed: odd harmonics only, hollow/clarinet-leaning.
+            3 => (0.0, 0.45 * b, 0.0, 0.18 * b * b),
+            // Theremin (default).
+            _ => (0.38 * b, 0.18 * b * b, 0.08 * b * b * b, 0.0),
+        };
+        let norm = 1.0 + h2 + h3 + h4 + h5;
         let sample = (angle.sin()
-            + harmonic_2 * (angle * 2.0).sin()
-            + harmonic_3 * (angle * 3.0).sin()
-            + harmonic_4 * (angle * 4.0).sin())
+            + h2 * (angle * 2.0).sin()
+            + h3 * (angle * 3.0).sin()
+            + h4 * (angle * 4.0).sin()
+            + h5 * (angle * 5.0).sin())
             / norm;
 
         // Gentle ceiling; master gain is already <= 1, this only guards
         // against harmonic peaks.
-        (sample * self.current_gain * 0.9).tanh()
+        let dry = (sample * self.current_gain * 0.9).tanh();
+
+        // Feedback delay (0.28 s, feedback 0.35). The buffer keeps
+        // running even at mix 0 so enabling it mid-note does not
+        // replay stale audio from long ago.
+        let delayed = self.delay_buffer[self.delay_pos];
+        self.delay_buffer[self.delay_pos] = dry + delayed * 0.35;
+        self.delay_pos = (self.delay_pos + 1) % self.delay_buffer.len();
+        let mix = load_f32(&params.delay_mix);
+        if mix > 0.001 {
+            (dry + delayed * mix).clamp(-1.0, 1.0)
+        } else {
+            dry
+        }
     }
 }
 
@@ -229,6 +271,7 @@ impl AudioEngine {
         })
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn set_params(
         &self,
         frequency_hz: f32,
@@ -236,13 +279,17 @@ impl AudioEngine {
         brightness: f32,
         vibrato_depth_cents: f32,
         portamento_ms: f32,
+        preset: u32,
+        delay_mix: f32,
     ) {
-        self.params.store(
+        self.params.store_full(
             frequency_hz,
             gain,
             brightness,
             vibrato_depth_cents,
             portamento_ms,
+            preset,
+            delay_mix,
         );
         self.params.enabled.store(true, Ordering::Relaxed);
     }
@@ -266,6 +313,95 @@ impl AudioEngine {
     pub fn stream_failed(&self) -> bool {
         self.params.stream_failed.load(Ordering::Relaxed)
     }
+}
+
+/// One recorded performance frame: synth parameters at a point in
+/// time. Recording stores the parameter timeline (tens of frames per
+/// second) instead of raw audio, then renders offline through the
+/// same SynthState, so the WAV matches what was played including
+/// preset and delay, with no capture work on the audio thread.
+#[derive(Debug, Clone, Copy)]
+pub struct RecordedFrame {
+    pub at_secs: f64,
+    pub frequency_hz: f32,
+    pub gain: f32,
+    pub brightness: f32,
+    pub vibrato_depth_cents: f32,
+    pub portamento_ms: f32,
+    pub preset: u32,
+    pub delay_mix: f32,
+}
+
+/// Render a recorded timeline to mono samples at `sample_rate`,
+/// with a short silent tail so release and delay can decay.
+pub fn render_recording(frames: &[RecordedFrame], sample_rate: u32) -> Vec<f32> {
+    if frames.is_empty() || sample_rate == 0 {
+        return Vec::new();
+    }
+    let tail_secs = 0.8;
+    let total_secs = frames.last().map(|f| f.at_secs).unwrap_or(0.0) + tail_secs;
+    let total_samples = (total_secs * f64::from(sample_rate)).ceil() as usize;
+    let params = SharedParams::new();
+    params.enabled.store(true, Ordering::Relaxed);
+    let mut synth = SynthState::new(sample_rate as f32);
+    let mut out = Vec::with_capacity(total_samples);
+    let mut frame_idx = 0usize;
+    for n in 0..total_samples {
+        let t = n as f64 / f64::from(sample_rate);
+        while frame_idx + 1 < frames.len() && frames[frame_idx + 1].at_secs <= t {
+            frame_idx += 1;
+        }
+        let f = &frames[frame_idx];
+        // Past the last frame: release to silence for the tail.
+        let gain = if t > frames.last().map(|l| l.at_secs).unwrap_or(0.0) {
+            0.0
+        } else {
+            f.gain
+        };
+        params.store_full(
+            f.frequency_hz,
+            gain,
+            f.brightness,
+            f.vibrato_depth_cents,
+            f.portamento_ms,
+            f.preset,
+            f.delay_mix,
+        );
+        out.push(synth.next_sample(&params));
+    }
+    out
+}
+
+/// Write mono f32 samples as a 16-bit PCM WAV. Returns sample count.
+pub fn write_wav(path: &std::path::Path, samples: &[f32], sample_rate: u32) -> Result<usize, String> {
+    use std::io::Write;
+    let data_len = (samples.len() * 2) as u32;
+    let mut buf: Vec<u8> = Vec::with_capacity(44 + samples.len() * 2);
+    buf.extend_from_slice(b"RIFF");
+    buf.extend_from_slice(&(36 + data_len).to_le_bytes());
+    buf.extend_from_slice(b"WAVEfmt ");
+    buf.extend_from_slice(&16u32.to_le_bytes()); // fmt chunk size
+    buf.extend_from_slice(&1u16.to_le_bytes()); // PCM
+    buf.extend_from_slice(&1u16.to_le_bytes()); // mono
+    buf.extend_from_slice(&sample_rate.to_le_bytes());
+    buf.extend_from_slice(&(sample_rate * 2).to_le_bytes()); // byte rate
+    buf.extend_from_slice(&2u16.to_le_bytes()); // block align
+    buf.extend_from_slice(&16u16.to_le_bytes()); // bits per sample
+    buf.extend_from_slice(b"data");
+    buf.extend_from_slice(&data_len.to_le_bytes());
+    for s in samples {
+        let v = (s.clamp(-1.0, 1.0) * i16::MAX as f32) as i16;
+        buf.extend_from_slice(&v.to_le_bytes());
+    }
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|e| format!("保存先フォルダを作成できません: {e}"))?;
+    }
+    let mut file = std::fs::File::create(path)
+        .map_err(|e| format!("WAVファイルを作成できません: {e}"))?;
+    file.write_all(&buf)
+        .map_err(|e| format!("WAVファイルを書き込めません: {e}"))?;
+    Ok(samples.len())
 }
 
 fn build_stream<T>(
@@ -347,6 +483,85 @@ mod tests {
             let _ = synth.next_sample(&params);
         }
         assert_eq!(synth.current_gain, 0.0);
+    }
+
+    #[test]
+    fn presets_change_harmonic_content() {
+        let render = |preset: u32| {
+            let params = SharedParams::new();
+            params.store_full(220.0, 0.8, 1.0, 0.0, 1.0, preset, 0.0);
+            params.enabled.store(true, Ordering::Relaxed);
+            let mut synth = SynthState::new(48_000.0);
+            let mut samples = Vec::new();
+            for _ in 0..48_000 {
+                samples.push(synth.next_sample(&params));
+            }
+            samples
+        };
+        let sine = render(1);
+        let reed = render(3);
+        // Same fundamental, different waveform: samples must differ
+        // well beyond float noise once the gain has ramped up.
+        let max_diff = sine[24_000..]
+            .iter()
+            .zip(&reed[24_000..])
+            .map(|(a, b)| (a - b).abs())
+            .fold(0.0f32, f32::max);
+        assert!(max_diff > 0.05, "presets must differ, max diff {max_diff}");
+        let peak = sine.iter().map(|s| s.abs()).fold(0.0f32, f32::max);
+        assert!(peak > 0.3 && peak <= 1.0);
+    }
+
+    #[test]
+    fn delay_repeats_after_note_stops() {
+        let params = SharedParams::new();
+        params.store_full(440.0, 0.8, 0.5, 0.0, 1.0, 0, 0.6);
+        params.enabled.store(true, Ordering::Relaxed);
+        let mut synth = SynthState::new(48_000.0);
+        for _ in 0..9_600 {
+            let _ = synth.next_sample(&params);
+        }
+        params.enabled.store(false, Ordering::Relaxed);
+        // 0.28 s delay: energy must still be present around the first
+        // repeat even though the dry voice has released.
+        let mut repeat_peak = 0.0f32;
+        for n in 0..28_800 {
+            let s = synth.next_sample(&params).abs();
+            if n > 9_600 {
+                repeat_peak = repeat_peak.max(s);
+            }
+        }
+        assert!(repeat_peak > 0.01, "delay tail missing, peak {repeat_peak}");
+    }
+
+    #[test]
+    fn recording_renders_and_writes_wav() {
+        let frames: Vec<RecordedFrame> = (0..=30)
+            .map(|i| RecordedFrame {
+                at_secs: f64::from(i) / 30.0,
+                frequency_hz: 440.0,
+                gain: 0.7,
+                brightness: 0.5,
+                vibrato_depth_cents: 0.0,
+                portamento_ms: 10.0,
+                preset: 0,
+                delay_mix: 0.0,
+            })
+            .collect();
+        let samples = render_recording(&frames, 48_000);
+        // 1.0 s of frames + 0.8 s tail.
+        assert_eq!(samples.len(), 86_400);
+        let peak = samples.iter().map(|s| s.abs()).fold(0.0f32, f32::max);
+        assert!(peak > 0.2, "rendered recording must sound, peak {peak}");
+
+        let path = std::env::temp_dir().join("hand-theremin-test-recording.wav");
+        let written = write_wav(&path, &samples, 48_000).expect("wav write");
+        assert_eq!(written, samples.len());
+        let bytes = std::fs::read(&path).expect("wav read");
+        assert_eq!(&bytes[0..4], b"RIFF");
+        assert_eq!(&bytes[8..12], b"WAVE");
+        assert_eq!(bytes.len(), 44 + samples.len() * 2);
+        let _ = std::fs::remove_file(&path);
     }
 
     #[test]

@@ -2,16 +2,14 @@
 
 use camera::{CameraConfig, DeviceInfo};
 use egui::{Color32, CornerRadius, Frame, Margin, Stroke};
-use gestures::{CustomGestureTemplate, DetectedGesture};
+use gestures::DetectedGesture;
 use std::time::Instant;
 use tracker::HandFrame;
 use tracing::info;
 
-use crate::config::{
-    load_config, load_custom_templates, save_config, save_custom_templates, AppConfig, AppMode,
-};
+use crate::config::{load_config, save_config, AppConfig};
 use crate::pipeline::{CameraControl, CameraStatus, PipelineHandle, PipelineTimings, TrackerControl};
-use crate::ui::{CanvasRenderer, GestureStudioUi, HudOverlay, SettingsPanel, WebsiteLibraryUi};
+use crate::ui::{CanvasRenderer, HudOverlay, SettingsPanel};
 
 pub struct HandDeskApp {
     config: AppConfig,
@@ -19,25 +17,18 @@ pub struct HandDeskApp {
     canvas_renderer: CanvasRenderer,
     hud: HudOverlay,
     settings: SettingsPanel,
-    studio: GestureStudioUi,
-    website_library: WebsiteLibraryUi,
     tray: Option<crate::tray::TrayHandle>,
     is_paused: bool,
     is_deep_sleep: bool,
-    last_auto_profile_check: Instant,
 
     available_devices: Vec<DeviceInfo>,
     camera_status: CameraStatus,
     current_hand_frame: HandFrame,
-    custom_templates: Vec<CustomGestureTemplate>,
     detected_gestures: Vec<Option<DetectedGesture>>,
     bimanual_state: gestures::BimanualMotionState,
     cursor_engaged: bool,
     tracking_hand_idx: Option<usize>,
     interaction_box: [f32; 4],
-    recent_action_toasts: Vec<(actions::DispatchedEvent, Instant)>,
-    is_recording: bool,
-    recording_progress: Option<f32>,
     timings: PipelineTimings,
     video_aspect: f32,
     instrument_engine: gestures::InstrumentEngine,
@@ -45,13 +36,22 @@ pub struct HandDeskApp {
     audio: Option<crate::audio::AudioEngine>,
     audio_error: Option<String>,
     last_audio_attempt: Option<Instant>,
+    record_started: Option<Instant>,
+    recorded_frames: Vec<crate::audio::RecordedFrame>,
+    last_saved_path: Option<String>,
+    last_record_error: Option<String>,
 }
 
 impl HandDeskApp {
     pub fn new(_cc: &eframe::CreationContext<'_>) -> Self {
-        info!("Initializing HandDesk Desktop Application");
-        let config = load_config();
-        let custom_templates = load_custom_templates();
+        info!("Initializing Hand Theremin (HandDesk fork, instrument-only)");
+        let mut config = load_config();
+        // Instrument-only build: whatever an old config says, shortcut
+        // firing, cursor control, double-clap and astral FX stay off.
+        config.mode = crate::config::AppMode::Instrument;
+        config.enable_cursor_control = false;
+        config.enable_double_clap_toggle = false;
+        config.enable_astral_animation = false;
 
         let initial_camera_config = CameraConfig {
             device_index: config.camera_index,
@@ -60,24 +60,23 @@ impl HandDeskApp {
             fps: config.fps,
         };
 
-        let cursor_cfg = config.to_cursor_pipeline_config();
+        let mut cursor_cfg = config.to_cursor_pipeline_config();
+        cursor_cfg.enabled = false;
 
+        // No custom templates, no action rules, instrument mode on:
+        // the pipeline can only track hands, never fire shortcuts.
         let pipeline = PipelineHandle::new(
             initial_camera_config,
             config.smoothing,
             config.max_hands,
-            custom_templates.clone(),
+            Vec::new(),
             config.gesture_match_threshold,
             config.gesture_trigger_hold_ms,
             config.gesture_release_hold_ms,
             cursor_cfg,
-            config.action_rules.clone(),
-            config.mode == AppMode::Instrument,
+            Vec::new(),
+            true,
         );
-
-        let _ = pipeline
-            .tracker_control_tx
-            .send(TrackerControl::SetDoubleClapEnabled(config.enable_double_clap_toggle));
 
         let tray = Some(crate::tray::TrayHandle::new());
 
@@ -87,26 +86,19 @@ impl HandDeskApp {
             canvas_renderer: CanvasRenderer::new(),
             hud: HudOverlay::new(),
             settings: SettingsPanel::new(),
-            studio: GestureStudioUi::new(),
-            website_library: WebsiteLibraryUi::new(),
             tray,
-            // Start paused: gestures do nothing until the user enables
-            // them from the UI (or tray), so first launch cannot misfire.
-            is_paused: true,
+            // Instrument-only: sound is on from launch. The header
+            // switch is just a sound on/off.
+            is_paused: false,
             is_deep_sleep: false,
-            last_auto_profile_check: Instant::now(),
             available_devices: Vec::new(),
             camera_status: CameraStatus::Starting,
             current_hand_frame: HandFrame::default(),
-            custom_templates,
             detected_gestures: Vec::new(),
             bimanual_state: gestures::BimanualMotionState::default(),
             cursor_engaged: false,
             tracking_hand_idx: None,
             interaction_box: [0.175, 0.175, 0.65, 0.65],
-            recent_action_toasts: Vec::new(),
-            is_recording: false,
-            recording_progress: None,
             timings: PipelineTimings::default(),
             video_aspect: 4.0 / 3.0,
             instrument_engine: gestures::InstrumentEngine::new(),
@@ -114,13 +106,12 @@ impl HandDeskApp {
             audio: None,
             audio_error: None,
             last_audio_attempt: None,
+            record_started: None,
+            recorded_frames: Vec::new(),
+            last_saved_path: None,
+            last_record_error: None,
         };
-        // A saved instrument mode should sound on launch, not sit
-        // paused and silent. Shortcut mode still starts paused so
-        // first launch cannot misfire.
-        if app.config.mode == AppMode::Instrument {
-            app.set_paused(false);
-        }
+        app.ensure_audio();
         app
     }
 
@@ -133,7 +124,7 @@ impl HandDeskApp {
         let _ = self.pipeline.tracker_control_tx.send(TrackerControl::SetGesturesPaused(paused));
         if paused {
             self.silence_instrument();
-        } else if self.config.mode == AppMode::Instrument {
+        } else {
             self.ensure_audio();
         }
         if let Some(tray) = &self.tray {
@@ -181,38 +172,7 @@ impl HandDeskApp {
         }
     }
 
-    pub fn set_mode(&mut self, mode: AppMode) {
-        if self.config.mode == mode {
-            return;
-        }
-        self.config.mode = mode;
-        save_config(&self.config);
-        let _ = self
-            .pipeline
-            .tracker_control_tx
-            .send(TrackerControl::SetInstrumentMode(mode == AppMode::Instrument));
-        match mode {
-            AppMode::Instrument => {
-                // Switching to the instrument is an explicit "play"
-                // action; leaving it paused made it silently do
-                // nothing. Auto-enable (deep sleep still wins).
-                if self.is_deep_sleep {
-                    self.ensure_audio();
-                } else {
-                    self.set_paused(false);
-                }
-            }
-            AppMode::Shortcut => {
-                self.silence_instrument();
-            }
-        }
-    }
-
     fn update_instrument(&mut self) {
-        if self.config.mode != AppMode::Instrument {
-            self.silence_instrument();
-            return;
-        }
         if self.is_paused || self.is_deep_sleep {
             // Keep tracking state fresh so the panel can explain the
             // silence (paused / no hand / gate), but keep audio off.
@@ -240,7 +200,70 @@ impl HandDeskApp {
                 self.instrument_state.brightness,
                 self.config.instrument.vibrato_depth_cents,
                 self.config.instrument.portamento_ms,
+                self.config.instrument.preset.index(),
+                if self.config.instrument.delay_enabled {
+                    self.config.instrument.delay_mix
+                } else {
+                    0.0
+                },
             );
+        }
+        if let Some(started) = self.record_started {
+            let gain = if self.instrument_state.gate_open {
+                self.instrument_state.volume * self.config.instrument.master_volume
+            } else {
+                0.0
+            };
+            self.recorded_frames.push(crate::audio::RecordedFrame {
+                at_secs: started.elapsed().as_secs_f64(),
+                frequency_hz: self.instrument_state.frequency_hz,
+                gain,
+                brightness: self.instrument_state.brightness,
+                vibrato_depth_cents: self.config.instrument.vibrato_depth_cents,
+                portamento_ms: self.config.instrument.portamento_ms,
+                preset: self.config.instrument.preset.index(),
+                delay_mix: if self.config.instrument.delay_enabled {
+                    self.config.instrument.delay_mix
+                } else {
+                    0.0
+                },
+            });
+        }
+    }
+
+    fn toggle_recording(&mut self) {
+        if self.record_started.is_some() {
+            self.record_started = None;
+            let frames = std::mem::take(&mut self.recorded_frames);
+            if frames.is_empty() {
+                self.last_record_error = Some("録音フレームがありません".into());
+                return;
+            }
+            let sample_rate = self.audio.as_ref().map(|a| a.sample_rate).unwrap_or(48_000);
+            let samples = crate::audio::render_recording(&frames, sample_rate);
+            let dir = std::env::current_exe()
+                .ok()
+                .and_then(|exe| exe.parent().map(|p| p.join("recordings")))
+                .unwrap_or_else(|| std::path::PathBuf::from("recordings"));
+            let stamp = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_secs())
+                .unwrap_or(0);
+            let path = dir.join(format!("hand-theremin-{stamp}.wav"));
+            match crate::audio::write_wav(&path, &samples, sample_rate) {
+                Ok(_) => {
+                    self.last_saved_path = Some(path.display().to_string());
+                    self.last_record_error = None;
+                }
+                Err(e) => {
+                    self.last_record_error = Some(e);
+                }
+            }
+        } else {
+            self.recorded_frames.clear();
+            self.last_saved_path = None;
+            self.last_record_error = None;
+            self.record_started = Some(Instant::now());
         }
     }
 
@@ -259,7 +282,7 @@ impl HandDeskApp {
             if let Some(tray) = &self.tray {
                 tray.update_status(true, true);
                 tray.show_notification(
-                    "HandDesk ディープスリープ（GPU 0%）",
+                    "手テルミン カメラ停止中（GPU 0%）",
                     "カメラの電源を切り、ニューラルモデルを停止しました。ゲーム用モードです。",
                 );
             }
@@ -274,9 +297,7 @@ impl HandDeskApp {
             };
             let _ = self.pipeline.control_tx.send(CameraControl::Resume(cam_cfg));
             let _ = self.pipeline.tracker_control_tx.send(TrackerControl::SetDeepSleep(false));
-            if self.config.mode == AppMode::Instrument {
-                self.ensure_audio();
-            }
+            self.ensure_audio();
             if let Some(tray) = &self.tray {
                 tray.update_status(false, false);
             }
@@ -295,8 +316,8 @@ impl eframe::App for HandDeskApp {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
                 if let Some(tray) = &self.tray {
                     tray.show_notification(
-                        "HandDeskをシステムトレイに最小化しました",
-                        "ジェスチャーはバックグラウンドで動作し続けます。トレイアイコンを右クリックして管理・終了できます。",
+                        "手テルミンをシステムトレイに最小化しました",
+                        "トレイアイコンを右クリックして管理・終了できます。",
                     );
                 }
             }
@@ -336,10 +357,7 @@ impl eframe::App for HandDeskApp {
             self.camera_status = status;
         }
 
-        while let Ok(templates) = self.pipeline.templates_rx.try_recv() {
-            save_custom_templates(&templates);
-            self.custom_templates = templates;
-        }
+        while self.pipeline.templates_rx.try_recv().is_ok() {}
 
         if let Ok(payload) = self.pipeline.payload_rx.try_recv() {
             let width = payload.frame.width;
@@ -362,23 +380,8 @@ impl eframe::App for HandDeskApp {
             self.cursor_engaged = payload.cursor_engaged;
             self.tracking_hand_idx = payload.tracking_hand_idx;
             self.interaction_box = payload.interaction_box;
-            let now = Instant::now();
-            for act in payload.recent_actions {
-                if act.action == actions::ActionType::DeepSleep {
-                    if !self.is_deep_sleep {
-                        self.set_deep_sleep(true);
-                    }
-                } else if act.action == actions::ActionType::ToggleGestureControl {
-                    self.is_paused = !self.is_paused;
-                    if let Some(tray) = &self.tray {
-                        tray.update_status(self.is_paused, self.is_deep_sleep);
-                    }
-                }
-                self.recent_action_toasts.push((act, now));
-            }
-            self.recent_action_toasts.retain(|(_, t)| now.duration_since(*t).as_secs_f32() < 2.5);
-            self.is_recording = payload.is_recording;
-            self.recording_progress = payload.recording_progress;
+            // payload.recent_actions is always empty: no rules are
+            // ever dispatched in the instrument-only build.
             self.timings = payload.timings;
             self.update_instrument();
         }
@@ -386,13 +389,9 @@ impl eframe::App for HandDeskApp {
         // cannot drone on from the last hand position. Paused/deep
         // sleep only mute the audio: resetting the engine here would
         // erase the measurements the diagnostic panel displays.
-        if self.config.mode == AppMode::Instrument
-            && matches!(self.camera_status, CameraStatus::Error(_))
-        {
+        if matches!(self.camera_status, CameraStatus::Error(_)) {
             self.silence_instrument();
-        } else if self.config.mode == AppMode::Instrument
-            && (self.is_paused || self.is_deep_sleep)
-        {
+        } else if self.is_paused || self.is_deep_sleep {
             if let Some(audio) = &self.audio {
                 audio.silence();
             }
@@ -408,122 +407,25 @@ impl eframe::App for HandDeskApp {
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
                     ui.heading(
-                        egui::RichText::new("🖐 HandDesk")
+                        egui::RichText::new("🖐 手テルミン")
                             .color(Color32::from_rgb(240, 240, 255))
                             .strong(),
                     );
                     ui.label(
-                        egui::RichText::new("v0.5.0（ジェスチャースタジオ＆コントロール）")
+                        egui::RichText::new("Hand Theremin（HandDeskフォーク）")
                             .color(Color32::from_gray(140))
                             .small(),
                     );
 
                     ui.add_space(8.0);
 
-                    // Mode switch: shortcut control vs theremin instrument.
-                    // Square corners and white/black contrast for the
-                    // selected mode; colour stays functional.
-                    for mode in [AppMode::Shortcut, AppMode::Instrument] {
-                        let selected = self.config.mode == mode;
-                        let label = match mode {
-                            AppMode::Shortcut => mode.display_name().to_string(),
-                            AppMode::Instrument => format!("🎵 {}", mode.display_name()),
-                        };
-                        if ui
-                            .add(
-                                egui::Button::new(
-                                    egui::RichText::new(&label)
-                                        .color(if selected {
-                                            Color32::from_rgb(18, 20, 24)
-                                        } else {
-                                            Color32::from_gray(200)
-                                        })
-                                        .strong(),
-                                )
-                                .fill(if selected {
-                                    Color32::from_rgb(250, 250, 248)
-                                } else {
-                                    Color32::from_rgb(38, 42, 54)
-                                })
-                                .corner_radius(CornerRadius::ZERO),
-                            )
-                            .on_hover_text(match mode {
-                                AppMode::Shortcut => "手の形でショートカットを実行",
-                                AppMode::Instrument => {
-                                    "右手の高さで音程、左手で音量。ショートカットは止まります"
-                                }
-                            })
-                            .clicked()
-                        {
-                            self.set_mode(mode);
-                            if mode == AppMode::Instrument {
-                                self.settings.active_tab =
-                                    crate::ui::settings::SettingsTab::Instrument;
-                            }
-                        }
-                    }
-                    ui.add_space(8.0);
-
-                    if self.config.mode == AppMode::Shortcut {
-                    // Prominent Studio Button in Header
-                    if ui
-                        .add(
-                            egui::Button::new(
-                                egui::RichText::new("➕ ジェスチャーを追加／スタジオ")
-                                    .color(Color32::WHITE)
-                                    .strong(),
-                            )
-                            .fill(Color32::from_rgb(30, 110, 220))
-                            .corner_radius(CornerRadius::same(6)),
-                        )
-                        .on_hover_text("6ステップのジェスチャー割り当て・設定スタジオウィザードを開く")
-                        .clicked()
-                    {
-                        self.studio.open_create(&self.config.active_profile);
-                    }
-
-                    // Website Shortcuts Quick Button
-                    if ui
-                        .add(
-                            egui::Button::new("🔗 ウェブサイト")
-                                .fill(Color32::from_rgb(45, 55, 75))
-                                .corner_radius(CornerRadius::same(6)),
-                        )
-                        .on_hover_text("カスタムウェブサイトのショートカットとURLを管理")
-                        .clicked()
-                    {
-                        self.website_library.is_open = true;
-                    }
-
-                    // ✨ Astral Animation Checkbox (Instagram Reels effect)
-                    ui.add_space(4.0);
-                    let mut astral_active = self.config.enable_astral_animation;
-                    let astral_text = egui::RichText::new("✨ アストラルFX")
-                        .color(if astral_active { Color32::from_rgb(140, 240, 255) } else { Color32::from_gray(180) })
-                        .strong();
-                    if ui.checkbox(&mut astral_active, astral_text)
-                        .on_hover_text("Instagramリール風アストラルアニメーションの切り替え：光る星屑のパーティクル軌跡、神聖な手のひらの曼荼羅、指先のエネルギー")
-                        .changed()
-                    {
-                        self.config.enable_astral_animation = astral_active;
-                        save_config(&self.config);
-                    }
-                    ui.add_space(4.0);
-                    }
-
-                    // Small Switch: Gestures Active / Paused
+                    // Sound on/off switch: Gestures Active / Paused
                     let pause_btn_text = if self.is_paused {
-                        egui::RichText::new(match self.config.mode {
-                            AppMode::Shortcut => "⏸ 一時停止中 — クリックでジェスチャーを有効化",
-                            AppMode::Instrument => "⏸ 一時停止中 — クリックで楽器を有効化",
-                        })
+                        egui::RichText::new("⏸ 発音オフ — クリックで発音オン")
                         .color(Color32::from_rgb(255, 205, 80))
                         .strong()
                     } else {
-                        egui::RichText::new(match self.config.mode {
-                            AppMode::Shortcut => "▶ ジェスチャー動作中",
-                            AppMode::Instrument => "▶ 楽器モード動作中",
-                        })
+                        egui::RichText::new("▶ 発音オン")
                         .color(Color32::from_rgb(90, 240, 140))
                         .strong()
                     };
@@ -533,7 +435,7 @@ impl eframe::App for HandDeskApp {
                                 .fill(if self.is_paused { Color32::from_rgb(60, 45, 20) } else { Color32::from_rgb(20, 50, 35) })
                                 .corner_radius(CornerRadius::same(6)),
                         )
-                        .on_hover_text("ジェスチャー操作は一時停止状態で始まります。クリックで有効／無効を切り替えます。")
+                        .on_hover_text("発音のオン／オフを切り替えます。")
                         .clicked()
                     {
                         self.toggle_pause();
@@ -541,11 +443,11 @@ impl eframe::App for HandDeskApp {
 
                     // Absolute Switch: Deep Sleep (0% GPU / Game Mode)
                     let sleep_btn_text = if self.is_deep_sleep {
-                        egui::RichText::new("💤 ディープスリープ：オン（GPU 0%）")
+                        egui::RichText::new("💤 カメラ停止中（GPU 0%）")
                             .color(Color32::from_rgb(255, 110, 110))
                             .strong()
                     } else {
-                        egui::RichText::new("💤 ディープスリープ")
+                        egui::RichText::new("💤 カメラを止める")
                             .color(Color32::from_gray(190))
                     };
                     if ui
@@ -554,46 +456,17 @@ impl eframe::App for HandDeskApp {
                                 .fill(if self.is_deep_sleep { Color32::from_rgb(70, 20, 20) } else { Color32::from_rgb(38, 42, 54) })
                                 .corner_radius(CornerRadius::same(6)),
                         )
-                        .on_hover_text("完全停止スイッチ：カメラハードウェアとニューラルネットワークを完全に停止（GPU 0%）してゲームに集中")
+                        .on_hover_text("カメラと推論を完全に停止します（GPU 0%）")
                         .clicked()
                     {
                         self.toggle_deep_sleep();
                     }
 
-                    ui.add_space(4.0);
-
-                    if self.config.mode == AppMode::Shortcut {
-                    // Profile Selector Pill
-                    ui.label(egui::RichText::new("プロファイル：").small().color(Color32::from_gray(160)));
-                    let active_prof_text = self
-                        .config
-                        .profiles
-                        .iter()
-                        .find(|p| p.id == self.config.active_profile)
-                        .map(|p| format!("{} {}", p.icon, p.name))
-                        .unwrap_or_else(|| self.config.active_profile.clone());
-
-                    egui::ComboBox::from_id_salt("header_profile_select")
-                        .selected_text(active_prof_text)
-                        .show_ui(ui, |ui| {
-                            for prof in &self.config.profiles {
-                                let text = format!("{} {}", prof.icon, prof.name);
-                                if ui.selectable_label(self.config.active_profile == prof.id, text).clicked() {
-                                    self.config.active_profile = prof.id.clone();
-                                    save_config(&self.config);
-                                    let _ = self.pipeline.tracker_control_tx.send(
-                                        TrackerControl::SetActionRules(self.config.action_rules.clone()),
-                                    );
-                                }
-                            }
-                        });
-                    }
-
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let toggle_text = if self.settings.is_open {
-                            "コントロールを非表示 ✕"
+                            "設定を非表示 ✕"
                         } else {
-                            "⚙ コントロール＆ジェスチャー"
+                            "⚙ 設定"
                         };
                         if ui.button(toggle_text).clicked() {
                             self.settings.is_open = !self.settings.is_open;
@@ -644,16 +517,8 @@ impl eframe::App for HandDeskApp {
                             ui,
                             &mut self.config,
                             &self.available_devices,
-                            &mut self.custom_templates,
-                            &self.detected_gestures,
-                            &self.current_hand_frame,
-                            self.cursor_engaged,
-                            self.is_recording,
-                            self.recording_progress,
                             &self.pipeline.control_tx,
                             &self.pipeline.tracker_control_tx,
-                            &mut self.studio,
-                            &mut self.website_library,
                         );
                         if changed {
                             save_config(&self.config);
@@ -680,7 +545,7 @@ impl eframe::App for HandDeskApp {
                             .show(ui, |ui| {
                                 ui.vertical_centered(|ui| {
                                     ui.heading(
-                                        egui::RichText::new("💤 ディープスリープ／ゲームモード（GPU 0%）")
+                                        egui::RichText::new("💤 カメラ停止中（GPU 0%）")
                                             .color(Color32::from_rgb(130, 190, 255))
                                             .size(24.0)
                                             .strong(),
@@ -691,14 +556,14 @@ impl eframe::App for HandDeskApp {
                                             .color(Color32::from_gray(210)),
                                     );
                                     ui.label(
-                                        egui::RichText::new("GPUとCPUの処理能力を100%ゲームや重い作業に使えます。")
+                                        egui::RichText::new("音も止まっています。復帰すると演奏に戻れます。")
                                             .color(Color32::from_rgb(100, 240, 160)),
                                     );
                                     ui.add_space(20.0);
                                     if ui
                                         .add(
                                             egui::Button::new(
-                                                egui::RichText::new("⚡ HandDeskを復帰")
+                                                egui::RichText::new("⚡ 手テルミンを復帰")
                                                     .color(Color32::WHITE)
                                                     .size(16.0)
                                                     .strong(),
@@ -753,32 +618,12 @@ impl eframe::App for HandDeskApp {
                             });
                     });
                 } else {
-                    let canvas_rect = self.canvas_renderer.render(
-                        ui,
-                        &self.current_hand_frame,
-                        &self.detected_gestures,
-                        &self.bimanual_state,
-                        self.cursor_engaged,
-                        self.tracking_hand_idx,
-                        self.interaction_box,
-                        &self.recent_action_toasts,
-                        self.is_recording,
-                        self.recording_progress,
-                        &self.config,
-                        self.video_aspect,
-                    );
+                    let canvas_rect = self.canvas_renderer.render(ui, &self.current_hand_frame, &self.config, self.video_aspect);
 
                     // Render HUD on top of canvas
-                    self.hud.render(
-                        ui,
-                        canvas_rect,
-                        &self.timings,
-                        &self.current_hand_frame,
-                        &self.detected_gestures,
-                        self.cursor_engaged,
-                    );
+                    self.hud.render(ui, canvas_rect, &self.timings, &self.current_hand_frame);
 
-                    if self.config.mode == AppMode::Instrument {
+                    {
                         let stream_error = self
                             .audio
                             .as_ref()
@@ -807,15 +652,28 @@ impl eframe::App for HandDeskApp {
                             audio_error.as_deref(),
                             self.audio.is_some(),
                         );
-                        let test_clicked = crate::ui::instrument::render_instrument_panel(
+                        let recording_status = crate::ui::instrument::RecordingStatus {
+                            is_recording: self.record_started.is_some(),
+                            elapsed_secs: self
+                                .record_started
+                                .map(|t| t.elapsed().as_secs_f64())
+                                .unwrap_or(0.0),
+                            last_saved_path: self.last_saved_path.as_deref(),
+                            last_error: self.last_record_error.as_deref(),
+                        };
+                        let panel_action = crate::ui::instrument::render_instrument_panel(
                             ui,
                             canvas_rect,
                             &self.instrument_state,
                             &self.config.instrument,
                             audio_status.as_deref(),
                             &diagnosis,
+                            &recording_status,
                         );
-                        if test_clicked {
+                        if panel_action.record_clicked {
+                            self.toggle_recording();
+                        }
+                        if panel_action.test_clicked {
                             self.ensure_audio_inner(true);
                             if let Some(audio) = &self.audio {
                                 let gain = (self.config.instrument.master_volume * 0.6)
@@ -839,15 +697,11 @@ impl eframe::App for HandDeskApp {
                                     .show(ui, |ui| {
                                         ui.horizontal(|ui| {
                                             ui.label(
-                                                egui::RichText::new(match self.config.mode { AppMode::Shortcut => "⏸ ジェスチャー一時停止中", AppMode::Instrument => "⏸ 楽器モード一時停止中" })
+                                                egui::RichText::new("⏸ 発音オフ中")
                                                     .color(Color32::from_rgb(255, 210, 90))
                                                     .strong(),
                                             );
-                                            ui.label(
-                                                egui::RichText::new("• ダブルクラップ 👏 で再開")
-                                                    .color(Color32::from_gray(210)),
-                                            );
-                                            if ui.small_button("▶ 再開").clicked() {
+                                            if ui.small_button("▶ 発音オン").clicked() {
                                                 self.set_paused(false);
                                             }
                                         });
@@ -856,50 +710,6 @@ impl eframe::App for HandDeskApp {
                     }
                 }
             });
-
-        // 5. Auto-profile switching check
-        #[cfg(windows)]
-        if self.config.mode == AppMode::Shortcut && self.config.auto_profile_switching && self.last_auto_profile_check.elapsed().as_millis() > 800 {
-            self.last_auto_profile_check = Instant::now();
-            if let Some(title) = actions::get_foreground_window_title() {
-                let lower_title = title.to_lowercase();
-                for prof in &self.config.profiles {
-                    if prof.id != self.config.active_profile {
-                        for trigger in &prof.auto_app_triggers {
-                            if lower_title.contains(&trigger.to_lowercase()) {
-                                self.config.active_profile = prof.id.clone();
-                                save_config(&self.config);
-                                let _ = self.pipeline.tracker_control_tx.send(
-                                    TrackerControl::SetActionRules(self.config.action_rules.clone()),
-                                );
-                                break;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // 6. Render Gesture Studio & Website Library Modal Windows
-        let studio_changed = self.studio.render(
-            ctx,
-            &mut self.config,
-            &mut self.custom_templates,
-            &self.detected_gestures,
-            &self.pipeline.tracker_control_tx,
-            self.is_recording,
-            self.recording_progress,
-        );
-        let web_changed = self.website_library.render_modal(ctx, &mut self.config);
-
-        if studio_changed || web_changed {
-            save_config(&self.config);
-            if studio_changed {
-                let _ = self.pipeline.tracker_control_tx.send(
-                    TrackerControl::SetActionRules(self.config.action_rules.clone()),
-                );
-            }
-        }
 
         // Calculate UI render latency
         self.timings.render_latency_ms = render_start.elapsed().as_secs_f32() * 1000.0;

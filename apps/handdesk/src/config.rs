@@ -493,7 +493,7 @@ impl Default for AppConfig {
             astral_particle_density: 1.0,
             close_to_tray: true,
             enable_double_clap_toggle: false,
-            mode: AppMode::Shortcut,
+            mode: AppMode::Instrument,
             instrument: InstrumentSettings::default(),
             instrument_gate_default_migrated: true,
         }
@@ -505,39 +505,6 @@ fn config_path() -> Option<PathBuf> {
         let dir = dirs.config_dir();
         dir.join("config.toml")
     })
-}
-
-fn gestures_path() -> Option<PathBuf> {
-    ProjectDirs::from("com", "HandDesk", "HandDesk").map(|dirs| {
-        let dir = dirs.config_dir();
-        dir.join("gestures.json")
-    })
-}
-
-pub fn load_custom_templates() -> Vec<CustomGestureTemplate> {
-    if let Some(path) = gestures_path() {
-        if path.exists() {
-            if let Ok(content) = fs::read_to_string(&path) {
-                if let Ok(templates) = serde_json::from_str::<Vec<CustomGestureTemplate>>(&content) {
-                    info!("Loaded {} custom gestures from {}", templates.len(), path.display());
-                    return templates;
-                }
-            }
-        }
-    }
-    Vec::new()
-}
-
-pub fn save_custom_templates(templates: &[CustomGestureTemplate]) {
-    if let Some(path) = gestures_path() {
-        if let Some(parent) = path.parent() {
-            let _ = fs::create_dir_all(parent);
-        }
-        if let Ok(content) = serde_json::to_string_pretty(templates) {
-            let _ = fs::write(&path, content);
-            info!("Saved {} custom gestures to {}", templates.len(), path.display());
-        }
-    }
 }
 
 pub fn load_config() -> AppConfig {

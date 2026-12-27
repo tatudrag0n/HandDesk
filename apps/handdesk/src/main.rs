@@ -1,4 +1,4 @@
-//! HandDesk Application Binary Entrypoint.
+//! Hand Theremin (手テルミン) entrypoint. Fork of HandDesk, instrument-only.
 
 mod app;
 mod audio;
@@ -49,19 +49,19 @@ fn main() -> anyhow::Result<()> {
         eprintln!("アプリケーションでパニックが発生しました：{panic_info}");
     }));
 
-    tracing::info!("Launching HandDesk Phase 1...");
+    tracing::info!("Launching Hand Theremin...");
 
     let native_options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1280.0, 760.0])
             .with_min_inner_size([800.0, 540.0])
-            .with_title("HandDesk - ライブ手トラッキング・ビジュアライザー"),
+            .with_title("手テルミン（Hand Theremin）"),
         renderer: eframe::Renderer::Wgpu,
         ..Default::default()
     };
 
     eframe::run_native(
-        "HandDesk",
+        "Hand Theremin",
         native_options,
         Box::new(|cc| {
             fonts::install_japanese_font(&cc.egui_ctx);
@@ -70,6 +70,6 @@ fn main() -> anyhow::Result<()> {
     )
     .map_err(|e| anyhow::anyhow!("eframeアプリケーションエラー：{e}"))?;
 
-    tracing::info!("HandDesk exited cleanly");
+    tracing::info!("Hand Theremin exited cleanly");
     Ok(())
 }

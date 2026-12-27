@@ -16,7 +16,19 @@ const PITCH_COLOR: Color32 = Color32::from_rgb(230, 100, 0);
 const VOLUME_COLOR: Color32 = Color32::from_rgb(0, 140, 160);
 const MUTED: Color32 = Color32::from_gray(105);
 
-/// Returns true when the test-tone button was clicked.
+pub struct InstrumentPanelAction {
+    pub test_clicked: bool,
+    pub record_clicked: bool,
+}
+
+/// Recording status shown on the panel.
+pub struct RecordingStatus<'a> {
+    pub is_recording: bool,
+    pub elapsed_secs: f64,
+    pub last_saved_path: Option<&'a str>,
+    pub last_error: Option<&'a str>,
+}
+
 pub fn render_instrument_panel(
     ui: &mut Ui,
     canvas_rect: Rect,
@@ -24,12 +36,16 @@ pub fn render_instrument_panel(
     settings: &InstrumentSettings,
     audio_status: Option<&str>,
     diagnosis: &InstrumentDiagnosis,
-) -> bool {
-    let mut test_clicked = false;
+    recording: &RecordingStatus<'_>,
+) -> InstrumentPanelAction {
+    let mut action = InstrumentPanelAction {
+        test_clicked: false,
+        record_clicked: false,
+    };
     let width = (canvas_rect.width() - 28.0).clamp(300.0, 620.0);
     let pos = Pos2::new(
         canvas_rect.min.x + 14.0,
-        canvas_rect.max.y - 248.0,
+        canvas_rect.max.y - 272.0,
     );
 
     egui::Area::new(egui::Id::new("instrument_panel"))
@@ -46,7 +62,7 @@ pub fn render_instrument_panel(
 
                     ui.horizontal(|ui| {
                         ui.label(
-                            egui::RichText::new("楽器モード")
+                            egui::RichText::new("手テルミン")
                                 .color(INK)
                                 .strong()
                                 .size(15.0),
@@ -264,13 +280,54 @@ pub fn render_instrument_panel(
                             )
                             .clicked()
                         {
-                            test_clicked = true;
+                            action.test_clicked = true;
+                        }
+                        let record_label = if recording.is_recording {
+                            format!("■ 録音停止（{:.1}秒）", recording.elapsed_secs)
+                        } else {
+                            "● 演奏を録音".to_string()
+                        };
+                        if ui
+                            .add(
+                                egui::Button::new(
+                                    egui::RichText::new(record_label)
+                                        .color(if recording.is_recording {
+                                            Color32::from_rgb(190, 40, 40)
+                                        } else {
+                                            INK
+                                        })
+                                        .strong(),
+                                )
+                                .fill(PAPER)
+                                .stroke(Stroke::new(1.5f32, INK))
+                                .corner_radius(CornerRadius::ZERO),
+                            )
+                            .on_hover_text(
+                                "鳴らした音をWAVファイルに保存します。停止すると保存先パスが表示されます",
+                            )
+                            .clicked()
+                        {
+                            action.record_clicked = true;
                         }
                         if let Some(status) = audio_status {
                             ui.label(egui::RichText::new(status).color(MUTED).small());
                         }
                     });
+                    if let Some(path) = recording.last_saved_path {
+                        ui.label(
+                            egui::RichText::new(format!("録音を保存しました: {path}"))
+                                .color(Color32::from_rgb(20, 140, 60))
+                                .small(),
+                        );
+                    }
+                    if let Some(err) = recording.last_error {
+                        ui.label(
+                            egui::RichText::new(format!("録音エラー: {err}"))
+                                .color(Color32::from_rgb(190, 40, 40))
+                                .small(),
+                        );
+                    }
                 });
         });
-    test_clicked
+    action
 }

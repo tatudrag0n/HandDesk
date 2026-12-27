@@ -181,7 +181,7 @@ fn run_windows_tray_loop(
             hIcon: hicon,
             ..Default::default()
         };
-        encode_wide_str("HandDesk - ジェスチャー動作中（ダブルクラップで一時停止）", &mut nid.szTip);
+        encode_wide_str("手テルミン - 発音オン", &mut nid.szTip);
 
         let added = Shell_NotifyIconW(NIM_ADD, &nid);
         if !added.as_bool() {
@@ -204,11 +204,11 @@ fn run_windows_tray_loop(
                         is_paused = p;
                         is_deep_sleep = d;
                         let tip_text = if is_deep_sleep {
-                            "HandDesk - ディープスリープ（GPU 0%／ゲームモード）"
+                            "手テルミン - カメラ停止中（GPU 0%）"
                         } else if is_paused {
-                            "HandDesk - ジェスチャー一時停止中（ダブルクラップで再開）"
+                            "手テルミン - 発音オフ"
                         } else {
-                            "HandDesk - ジェスチャー動作中（ダブルクラップで一時停止）"
+                            "手テルミン - 発音オン"
                         };
                         encode_wide_str(tip_text, &mut nid.szTip);
                         nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
@@ -242,24 +242,24 @@ fn run_windows_tray_loop(
 
                         let hmenu = CreatePopupMenu().unwrap_or(HMENU(std::ptr::null_mut()));
                         if !hmenu.0.is_null() {
-                            let open_txt: Vec<u16> = "🖐 HandDeskを表示\0".encode_utf16().collect();
+                            let open_txt: Vec<u16> = "🎵 手テルミンを表示\0".encode_utf16().collect();
                             let pause_txt: Vec<u16> = if is_paused {
-                                "▶ ジェスチャーを再開（ダブルクラップ）\0"
+                                "▶ 発音オンにする\0"
                             } else {
-                                "⏸ ジェスチャーを一時停止（ダブルクラップ）\0"
+                                "⏸ 発音オフにする\0"
                             }
                             .encode_utf16()
                             .collect();
 
                             let sleep_txt: Vec<u16> = if is_deep_sleep {
-                                "⚡ 復帰（ディープスリープを終了）\0"
+                                "⚡ カメラを復帰\0"
                             } else {
-                                "💤 ディープスリープ（GPU 0%／ゲームモード）\0"
+                                "💤 カメラを止める（GPU 0%）\0"
                             }
                             .encode_utf16()
                             .collect();
 
-                            let exit_txt: Vec<u16> = "❌ HandDeskを終了\0".encode_utf16().collect();
+                            let exit_txt: Vec<u16> = "❌ 手テルミンを終了\0".encode_utf16().collect();
 
                             let _ = AppendMenuW(hmenu, MF_STRING, ID_TRAY_OPEN, PCWSTR(open_txt.as_ptr()));
                             let _ = AppendMenuW(hmenu, MF_STRING, ID_TRAY_PAUSE, PCWSTR(pause_txt.as_ptr()));

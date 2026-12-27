@@ -24,7 +24,7 @@ pub use features::{dist3d, extract_hand_features, Finger, FingerCurl, HandFeatur
 pub use instrument::{
     diagnose_instrument, height_to_midi, height_to_unit, key_name, midi_to_frequency,
     nearest_scale_note, note_name, snap_with_hysteresis, InstrumentDiagnosis, InstrumentEngine,
-    InstrumentGateMode, InstrumentHandMetrics, InstrumentSettings, InstrumentSilenceReason,
+    InstrumentGateMode, InstrumentHandMetrics, InstrumentPreset, InstrumentSettings, InstrumentSilenceReason,
     InstrumentState, ScaleKind, FIST_OPENNESS_THRESHOLD, PINCH_ENGAGE_DISTANCE,
     PINCH_RELEASE_DISTANCE,
 };
