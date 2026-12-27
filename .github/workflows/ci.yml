@@ -4,6 +4,9 @@ on:
   push:
     branches: [main, "fix/**"]
   pull_request:
+  # Release build is manual only: it takes 20+ min on hosted runners
+  # (wgpu/egui + opt-level 3), so it is not part of the required check.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -19,22 +22,24 @@ jobs:
         uses: Swatinem/rust-cache@v2
       - name: Test
         run: cargo test --workspace
-      - name: Build release
-        # Thin LTO + codegen-units=1 (workspace profile) takes 40+ min on
-        # hosted runners; CI artifact uses parallel codegen instead.
-        # Local release builds keep the workspace profile.
+      - name: Check (all targets)
+        run: cargo check --workspace --all-targets
+      - name: Build release (manual dispatch only)
+        if: github.event_name == 'workflow_dispatch'
         env:
           CARGO_PROFILE_RELEASE_LTO: "false"
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
         run: cargo build --release -p handdesk
-      - name: Package artifact
+      - name: Package artifact (manual dispatch only)
+        if: github.event_name == 'workflow_dispatch'
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item target/release/handdesk.exe dist/
           Copy-Item -Recurse models dist/models
           Copy-Item LICENSE-MIT, LICENSE-APACHE, NOTICE, README.md dist/
-      - name: Upload artifact
+      - name: Upload artifact (manual dispatch only)
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: handdesk-windows-x64
