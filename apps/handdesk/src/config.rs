@@ -2,7 +2,7 @@
 
 use directories::ProjectDirs;
 use filter::OneEuroParams;
-use gestures::{CustomGestureTemplate, InstrumentSettings};
+use gestures::{CustomGestureTemplate, InstrumentGateMode, InstrumentSettings};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
@@ -413,6 +413,12 @@ pub struct AppConfig {
     pub mode: AppMode,
     #[serde(default)]
     pub instrument: InstrumentSettings,
+    /// One-time migration marker: configs written before the gate
+    /// default changed carry the old PinchHold default, which made
+    /// the instrument silent unless pinching. Those are moved to
+    /// Always once; a PinchHold chosen after migration is kept.
+    #[serde(default)]
+    pub instrument_gate_default_migrated: bool,
 }
 
 impl AppConfig {
@@ -489,6 +495,7 @@ impl Default for AppConfig {
             enable_double_clap_toggle: false,
             mode: AppMode::Shortcut,
             instrument: InstrumentSettings::default(),
+            instrument_gate_default_migrated: true,
         }
     }
 }
@@ -570,6 +577,12 @@ pub fn load_config() -> AppConfig {
                         }
                         if cfg.active_profile.is_empty() {
                             cfg.active_profile = "general".into();
+                        }
+                        if !cfg.instrument_gate_default_migrated {
+                            if cfg.instrument.gate_mode == InstrumentGateMode::PinchHold {
+                                cfg.instrument.gate_mode = InstrumentGateMode::Always;
+                            }
+                            cfg.instrument_gate_default_migrated = true;
                         }
                         cfg.instrument = cfg.instrument.normalized();
                         return cfg;

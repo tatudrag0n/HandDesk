@@ -44,6 +44,7 @@ pub struct HandDeskApp {
     instrument_state: gestures::InstrumentState,
     audio: Option<crate::audio::AudioEngine>,
     audio_error: Option<String>,
+    last_audio_attempt: Option<Instant>,
 }
 
 impl HandDeskApp {
@@ -80,7 +81,7 @@ impl HandDeskApp {
 
         let tray = Some(crate::tray::TrayHandle::new());
 
-        Self {
+        let mut app = Self {
             config,
             pipeline,
             canvas_renderer: CanvasRenderer::new(),
@@ -112,7 +113,15 @@ impl HandDeskApp {
             instrument_state: gestures::InstrumentState::default(),
             audio: None,
             audio_error: None,
+            last_audio_attempt: None,
+        };
+        // A saved instrument mode should sound on launch, not sit
+        // paused and silent. Shortcut mode still starts paused so
+        // first launch cannot misfire.
+        if app.config.mode == AppMode::Instrument {
+            app.set_paused(false);
         }
+        app
     }
 
     pub fn toggle_pause(&mut self) {
@@ -133,7 +142,21 @@ impl HandDeskApp {
     }
 
     fn ensure_audio(&mut self) {
+        self.ensure_audio_inner(false);
+    }
+
+    fn ensure_audio_inner(&mut self, force: bool) {
         if self.audio.is_none() {
+            // Retry at most every 2 s: a missing device must not turn
+            // into a start attempt on every frame.
+            if !force {
+                if let Some(last) = self.last_audio_attempt {
+                    if last.elapsed().as_secs_f32() < 2.0 {
+                        return;
+                    }
+                }
+            }
+            self.last_audio_attempt = Some(Instant::now());
             match crate::audio::AudioEngine::start() {
                 Ok(engine) => {
                     info!(
@@ -170,7 +193,14 @@ impl HandDeskApp {
             .send(TrackerControl::SetInstrumentMode(mode == AppMode::Instrument));
         match mode {
             AppMode::Instrument => {
-                self.ensure_audio();
+                // Switching to the instrument is an explicit "play"
+                // action; leaving it paused made it silently do
+                // nothing. Auto-enable (deep sleep still wins).
+                if self.is_deep_sleep {
+                    self.ensure_audio();
+                } else {
+                    self.set_paused(false);
+                }
             }
             AppMode::Shortcut => {
                 self.silence_instrument();
@@ -179,8 +209,19 @@ impl HandDeskApp {
     }
 
     fn update_instrument(&mut self) {
-        if self.config.mode != AppMode::Instrument || self.is_paused || self.is_deep_sleep {
+        if self.config.mode != AppMode::Instrument {
             self.silence_instrument();
+            return;
+        }
+        if self.is_paused || self.is_deep_sleep {
+            // Keep tracking state fresh so the panel can explain the
+            // silence (paused / no hand / gate), but keep audio off.
+            self.instrument_state = self
+                .instrument_engine
+                .update(&self.current_hand_frame.hands, self.config.instrument);
+            if let Some(audio) = &self.audio {
+                audio.silence();
+            }
             return;
         }
         self.ensure_audio();
@@ -341,14 +382,20 @@ impl eframe::App for HandDeskApp {
             self.timings = payload.timings;
             self.update_instrument();
         }
-        // Camera error / pause / deep sleep produce no payloads; make
-        // sure the synth cannot drone on from the last hand position.
+        // Camera error produces no payloads; make sure the synth
+        // cannot drone on from the last hand position. Paused/deep
+        // sleep only mute the audio: resetting the engine here would
+        // erase the measurements the diagnostic panel displays.
         if self.config.mode == AppMode::Instrument
-            && (self.is_paused
-                || self.is_deep_sleep
-                || matches!(self.camera_status, CameraStatus::Error(_)))
+            && matches!(self.camera_status, CameraStatus::Error(_))
         {
             self.silence_instrument();
+        } else if self.config.mode == AppMode::Instrument
+            && (self.is_paused || self.is_deep_sleep)
+        {
+            if let Some(audio) = &self.audio {
+                audio.silence();
+            }
         }
 
         // 2. Top Header Bar
@@ -732,7 +779,13 @@ impl eframe::App for HandDeskApp {
                     );
 
                     if self.config.mode == AppMode::Instrument {
-                        let audio_status = if let Some(err) = &self.audio_error {
+                        let stream_error = self
+                            .audio
+                            .as_ref()
+                            .filter(|audio| audio.stream_failed())
+                            .map(|_| "出力ストリームが停止しました".to_string());
+                        let audio_error = self.audio_error.clone().or(stream_error);
+                        let audio_status = if let Some(err) = &audio_error {
                             Some(format!("オーディオエラー: {err}"))
                         } else if let Some(audio) = &self.audio {
                             Some(format!(
@@ -745,16 +798,31 @@ impl eframe::App for HandDeskApp {
                                     .unwrap_or_default()
                             ))
                         } else {
-                            Some("オーディオ未開始（有効化で開始）".to_string())
+                            Some("オーディオ未開始（テスト音で開始できます）".to_string())
                         };
-                        crate::ui::instrument::render_instrument_panel(
+                        let diagnosis = gestures::diagnose_instrument(
+                            &self.instrument_state,
+                            &self.config.instrument,
+                            self.is_paused || self.is_deep_sleep,
+                            audio_error.as_deref(),
+                            self.audio.is_some(),
+                        );
+                        let test_clicked = crate::ui::instrument::render_instrument_panel(
                             ui,
                             canvas_rect,
                             &self.instrument_state,
                             &self.config.instrument,
                             audio_status.as_deref(),
-                            self.is_paused,
+                            &diagnosis,
                         );
+                        if test_clicked {
+                            self.ensure_audio_inner(true);
+                            if let Some(audio) = &self.audio {
+                                let gain = (self.config.instrument.master_volume * 0.6)
+                                    .clamp(0.18, 0.5);
+                                audio.play_test_tone(gain);
+                            }
+                        }
                     }
 
                     // If gestures are paused (Small Switch), render banner over canvas

@@ -22,9 +22,11 @@ pub use debouncer::{
 pub use dynamic::DynamicGestureTracker;
 pub use features::{dist3d, extract_hand_features, Finger, FingerCurl, HandFeatures};
 pub use instrument::{
-    height_to_midi, height_to_unit, key_name, midi_to_frequency, nearest_scale_note, note_name,
-    snap_with_hysteresis, InstrumentEngine, InstrumentGateMode, InstrumentHandMetrics,
-    InstrumentSettings, InstrumentState, ScaleKind,
+    diagnose_instrument, height_to_midi, height_to_unit, key_name, midi_to_frequency,
+    nearest_scale_note, note_name, snap_with_hysteresis, InstrumentDiagnosis, InstrumentEngine,
+    InstrumentGateMode, InstrumentHandMetrics, InstrumentSettings, InstrumentSilenceReason,
+    InstrumentState, ScaleKind, FIST_OPENNESS_THRESHOLD, PINCH_ENGAGE_DISTANCE,
+    PINCH_RELEASE_DISTANCE,
 };
 pub use motion::SingleHandMotionTracker;
 

@@ -5,7 +5,10 @@
 //! hand skeleton), teal marks volume (same cyan family as the left hand).
 
 use egui::{Color32, CornerRadius, Frame, Margin, Pos2, Rect, Stroke, Ui};
-use gestures::{note_name, InstrumentSettings, InstrumentState};
+use gestures::{
+    note_name, InstrumentDiagnosis, InstrumentSettings, InstrumentSilenceReason, InstrumentState,
+    FIST_OPENNESS_THRESHOLD, PINCH_ENGAGE_DISTANCE, PINCH_RELEASE_DISTANCE,
+};
 
 const INK: Color32 = Color32::from_rgb(18, 20, 24);
 const PAPER: Color32 = Color32::from_rgb(250, 250, 248);
@@ -13,23 +16,25 @@ const PITCH_COLOR: Color32 = Color32::from_rgb(230, 100, 0);
 const VOLUME_COLOR: Color32 = Color32::from_rgb(0, 140, 160);
 const MUTED: Color32 = Color32::from_gray(105);
 
+/// Returns true when the test-tone button was clicked.
 pub fn render_instrument_panel(
     ui: &mut Ui,
     canvas_rect: Rect,
     state: &InstrumentState,
     settings: &InstrumentSettings,
     audio_status: Option<&str>,
-    is_paused: bool,
-) {
+    diagnosis: &InstrumentDiagnosis,
+) -> bool {
+    let mut test_clicked = false;
     let width = (canvas_rect.width() - 28.0).clamp(300.0, 620.0);
     let pos = Pos2::new(
         canvas_rect.min.x + 14.0,
-        canvas_rect.max.y - 178.0,
+        canvas_rect.max.y - 248.0,
     );
 
     egui::Area::new(egui::Id::new("instrument_panel"))
         .fixed_pos(pos)
-        .interactable(false)
+        .interactable(true)
         .show(ui.ctx(), |ui| {
             Frame::NONE
                 .fill(PAPER)
@@ -57,16 +62,29 @@ pub fn render_instrument_panel(
                             .small(),
                         );
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            let (text, color) = if is_paused {
-                                ("一時停止中", MUTED)
-                            } else if !state.pitch_hand_present {
-                                ("右手をかざしてください", MUTED)
-                            } else if state.muted_by_fist {
-                                ("グーでミュート中", Color32::from_rgb(190, 40, 40))
-                            } else if state.gate_open {
-                                ("● 発音中", Color32::from_rgb(20, 140, 60))
-                            } else {
-                                ("ピンチで発音", MUTED)
+                            let (text, color) = match diagnosis.reason {
+                                InstrumentSilenceReason::Sounding => {
+                                    ("● 発音中", Color32::from_rgb(20, 140, 60))
+                                }
+                                InstrumentSilenceReason::Paused => ("一時停止中", MUTED),
+                                InstrumentSilenceReason::AudioError => {
+                                    ("オーディオエラー", Color32::from_rgb(190, 40, 40))
+                                }
+                                InstrumentSilenceReason::AudioNotStarted => {
+                                    ("オーディオ未開始", MUTED)
+                                }
+                                InstrumentSilenceReason::NoPitchHand => {
+                                    ("手が検出されていません", MUTED)
+                                }
+                                InstrumentSilenceReason::FistMuted => {
+                                    ("グーミュート中", Color32::from_rgb(190, 40, 40))
+                                }
+                                InstrumentSilenceReason::GateClosed => {
+                                    ("ゲートが閉じています", Color32::from_rgb(190, 120, 20))
+                                }
+                                InstrumentSilenceReason::VolumeZero => {
+                                    ("音量ゼロ", Color32::from_rgb(190, 120, 20))
+                                }
                             };
                             ui.label(egui::RichText::new(text).color(color).strong());
                         });
@@ -194,9 +212,65 @@ pub fn render_instrument_panel(
                         );
                     });
 
-                    if let Some(status) = audio_status {
-                        ui.label(egui::RichText::new(status).color(MUTED).small());
-                    }
+                    // Why it is (not) sounding, always visible.
+                    let diag_color = match diagnosis.reason {
+                        InstrumentSilenceReason::Sounding => Color32::from_rgb(20, 140, 60),
+                        InstrumentSilenceReason::AudioError
+                        | InstrumentSilenceReason::FistMuted => Color32::from_rgb(190, 40, 40),
+                        _ => Color32::from_rgb(160, 100, 10),
+                    };
+                    ui.label(
+                        egui::RichText::new(&diagnosis.message)
+                            .color(diag_color)
+                            .strong()
+                            .small(),
+                    );
+                    ui.label(
+                        egui::RichText::new(format!(
+                            "ピンチ距離 {}（発音 {:.2} 未満／解除 {:.2} 以上）　開き具合 {}（グー {:.2} 未満）　音量 {:.0}% × マスター {:.0}%　ゲート {}",
+                            state
+                                .pinch_distance
+                                .map(|d| format!("{d:.2}"))
+                                .unwrap_or_else(|| "―".into()),
+                            PINCH_ENGAGE_DISTANCE,
+                            PINCH_RELEASE_DISTANCE,
+                            state
+                                .openness
+                                .map(|o| format!("{o:.2}"))
+                                .unwrap_or_else(|| "―".into()),
+                            FIST_OPENNESS_THRESHOLD,
+                            state.hand_volume * 100.0,
+                            settings.master_volume * 100.0,
+                            if state.gate_open { "開" } else { "閉" },
+                        ))
+                        .color(MUTED)
+                        .small()
+                        .monospace(),
+                    );
+                    ui.horizontal(|ui| {
+                        if ui
+                            .add(
+                                egui::Button::new(
+                                    egui::RichText::new("🔊 テスト音を鳴らす（440Hz）")
+                                        .color(INK)
+                                        .strong(),
+                                )
+                                .fill(PAPER)
+                                .stroke(Stroke::new(1.5f32, INK))
+                                .corner_radius(CornerRadius::ZERO),
+                            )
+                            .on_hover_text(
+                                "手の検出と無関係に音を鳴らします。鳴ればオーディオ経路は正常で、原因は手・ゲート側です",
+                            )
+                            .clicked()
+                        {
+                            test_clicked = true;
+                        }
+                        if let Some(status) = audio_status {
+                            ui.label(egui::RichText::new(status).color(MUTED).small());
+                        }
+                    });
                 });
         });
+    test_clicked
 }

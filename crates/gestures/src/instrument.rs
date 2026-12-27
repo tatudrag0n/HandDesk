@@ -87,9 +87,24 @@ impl InstrumentGateMode {
 
 impl Default for InstrumentGateMode {
     fn default() -> Self {
-        Self::PinchHold
+        // Default to sounding whenever the pitch hand is visible.
+        // Pinch-hold as the default made the instrument silent unless
+        // the player pinched continuously, which read as "no sound".
+        Self::Always
     }
 }
+
+/// Pinch engages below this thumb-index distance (palm-scale units)
+/// and releases above `PINCH_RELEASE_DISTANCE`. The old 0.30 engage
+/// threshold was strict enough that a relaxed pinch never opened.
+pub const PINCH_ENGAGE_DISTANCE: f32 = 0.38;
+pub const PINCH_RELEASE_DISTANCE: f32 = 0.48;
+/// Mean finger extension below this is a fist. The old 0.58 also
+/// matched a pinch (middle/ring/pinky curl while pinching), so the
+/// fist mute fought the pinch gate and silenced the instrument.
+/// A real fist folds every finger back toward the wrist and lands
+/// well under 0.40.
+pub const FIST_OPENNESS_THRESHOLD: f32 = 0.40;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -120,7 +135,7 @@ impl Default for InstrumentSettings {
             high_midi: 84,
             master_volume: 0.8,
             default_volume: 0.55,
-            gate_mode: InstrumentGateMode::PinchHold,
+            gate_mode: InstrumentGateMode::Always,
             vibrato_depth_cents: 8.0,
             portamento_ms: 45.0,
         }
@@ -183,7 +198,7 @@ impl InstrumentHandMetrics {
             // A fist folds every non-thumb finger back toward the wrist.
             // Reach is the signal that separates that from straight fingers
             // merely pointing down.
-            is_fist: openness < 0.58,
+            is_fist: openness < FIST_OPENNESS_THRESHOLD,
         }
     }
 }
@@ -201,6 +216,13 @@ pub struct InstrumentState {
     pub gate_open: bool,
     pub muted_by_fist: bool,
     pub pinching: bool,
+    /// Raw pitch-hand measurements for the diagnostic readout.
+    pub pinch_distance: Option<f32>,
+    pub openness: Option<f32>,
+    /// Volume requested by the volume hand / default, before the gate
+    /// and master volume. `volume` is zero whenever the gate is shut,
+    /// so diagnosis needs this to tell "gate shut" from "volume zero".
+    pub hand_volume: f32,
 }
 
 impl Default for InstrumentState {
@@ -216,8 +238,101 @@ impl Default for InstrumentState {
             gate_open: false,
             muted_by_fist: false,
             pinching: false,
+            pinch_distance: None,
+            openness: None,
+            hand_volume: 0.0,
         }
     }
+}
+
+/// Why the instrument is (or is not) sounding, in priority order.
+/// The panel shows this verbatim so silence is never a mystery.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InstrumentSilenceReason {
+    Sounding,
+    Paused,
+    AudioError,
+    AudioNotStarted,
+    NoPitchHand,
+    FistMuted,
+    GateClosed,
+    VolumeZero,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct InstrumentDiagnosis {
+    pub reason: InstrumentSilenceReason,
+    pub message: String,
+}
+
+pub fn diagnose_instrument(
+    state: &InstrumentState,
+    settings: &InstrumentSettings,
+    is_paused: bool,
+    audio_error: Option<&str>,
+    audio_started: bool,
+) -> InstrumentDiagnosis {
+    let make = |reason, message: String| InstrumentDiagnosis { reason, message };
+    if is_paused {
+        return make(
+            InstrumentSilenceReason::Paused,
+            "一時停止中：上の「一時停止中」ボタンを押して有効化してください".into(),
+        );
+    }
+    if let Some(error) = audio_error {
+        return make(
+            InstrumentSilenceReason::AudioError,
+            format!("オーディオエラー: {error}"),
+        );
+    }
+    if !audio_started {
+        return make(
+            InstrumentSilenceReason::AudioNotStarted,
+            "オーディオ未開始：テスト音ボタンで開始と確認ができます".into(),
+        );
+    }
+    if !state.pitch_hand_present {
+        return make(
+            InstrumentSilenceReason::NoPitchHand,
+            "手が検出されていません：右手をカメラにかざしてください".into(),
+        );
+    }
+    if state.muted_by_fist {
+        return make(
+            InstrumentSilenceReason::FistMuted,
+            format!(
+                "グーミュート中（開き具合 {:.2}、グー判定は {:.2} 未満）：指を開いてください",
+                state.openness.unwrap_or(0.0),
+                FIST_OPENNESS_THRESHOLD
+            ),
+        );
+    }
+    if !state.gate_open {
+        let distance = state.pinch_distance.unwrap_or(f32::NAN);
+        let message = match settings.gate_mode {
+            InstrumentGateMode::PinchHold => format!(
+                "ゲートが閉じています：ピンチ距離 {distance:.2}（発音は {PINCH_ENGAGE_DISTANCE:.2} 未満、解除は {PINCH_RELEASE_DISTANCE:.2} 以上）"
+            ),
+            InstrumentGateMode::PinchToggle => format!(
+                "ゲートが閉じています：ピンチして発音に切り替えてください（ピンチ距離 {distance:.2}、切替は {PINCH_ENGAGE_DISTANCE:.2} 未満）"
+            ),
+            InstrumentGateMode::Always => {
+                "ゲートが閉じています".into()
+            }
+        };
+        return make(InstrumentSilenceReason::GateClosed, message);
+    }
+    if state.hand_volume * settings.master_volume < 0.005 {
+        let message = if settings.master_volume < 0.005 {
+            "音量ゼロ：設定のマスター音量が 0 になっています".into()
+        } else if state.volume_hand_present {
+            "音量ゼロ：左手が低い位置にあります。左手を上げてください".into()
+        } else {
+            "音量ゼロ：左手が無いときの音量が 0 になっています".into()
+        };
+        return make(InstrumentSilenceReason::VolumeZero, message);
+    }
+    make(InstrumentSilenceReason::Sounding, "● 発音中".into())
 }
 
 #[derive(Debug, Clone, Default)]
@@ -278,6 +393,9 @@ impl InstrumentEngine {
             self.state.gate_open = false;
             self.state.muted_by_fist = false;
             self.state.pinching = false;
+            self.state.pinch_distance = None;
+            self.state.openness = None;
+            self.state.hand_volume = 0.0;
             return self.state;
         };
 
@@ -285,9 +403,9 @@ impl InstrumentEngine {
         // fingers have clearly separated.
         let was_pinching = self.pinching;
         self.pinching = if self.pinching {
-            pitch.pinch_distance < 0.38
+            pitch.pinch_distance < PINCH_RELEASE_DISTANCE
         } else {
-            pitch.pinch_distance < 0.30
+            pitch.pinch_distance < PINCH_ENGAGE_DISTANCE
         };
         if self.pinching && !was_pinching && settings.gate_mode == InstrumentGateMode::PinchToggle {
             self.toggle_gate_open = !self.toggle_gate_open;
@@ -312,7 +430,11 @@ impl InstrumentEngine {
             (settings.default_volume, 0.55)
         };
 
-        let gate_open = !pitch.is_fist
+        // A pinch curls the remaining fingers, which can look like a
+        // fist to the openness metric. Never let the fist mute fight
+        // an active pinch: pinching is an explicit "play" signal.
+        let muted_by_fist = pitch.is_fist && !self.pinching;
+        let gate_open = !muted_by_fist
             && match settings.gate_mode {
                 InstrumentGateMode::Always => true,
                 InstrumentGateMode::PinchHold => self.pinching,
@@ -328,8 +450,11 @@ impl InstrumentEngine {
             volume: if gate_open { volume_value } else { 0.0 },
             brightness,
             gate_open,
-            muted_by_fist: pitch.is_fist,
+            muted_by_fist,
             pinching: self.pinching,
+            pinch_distance: Some(pitch.pinch_distance),
+            openness: Some(pitch.openness),
+            hand_volume: volume_value,
         };
         self.state
     }
@@ -445,7 +570,7 @@ mod tests {
             y,
             pinch_distance,
             openness,
-            is_fist: openness < 0.58,
+            is_fist: openness < FIST_OPENNESS_THRESHOLD,
         }
     }
 
@@ -498,7 +623,10 @@ mod tests {
 
     #[test]
     fn pinch_gate_opens_and_hand_loss_releases() {
-        let settings = InstrumentSettings::default();
+        let settings = InstrumentSettings {
+            gate_mode: InstrumentGateMode::PinchHold,
+            ..InstrumentSettings::default()
+        };
         let mut engine = InstrumentEngine::new();
 
         let open = engine.update_metrics(Some(metrics(0.5, 0.8, 0.9)), None, settings);
@@ -510,7 +638,7 @@ mod tests {
         assert!(pinched.volume > 0.0);
 
         // Slight separation inside the hysteresis band keeps the gate.
-        let held = engine.update_metrics(Some(metrics(0.5, 0.34, 0.9)), None, settings);
+        let held = engine.update_metrics(Some(metrics(0.5, 0.44, 0.9)), None, settings);
         assert!(held.gate_open);
 
         let released = engine.update_metrics(Some(metrics(0.5, 0.6, 0.9)), None, settings);
@@ -551,6 +679,95 @@ mod tests {
         assert!(still_on.gate_open);
         let off = engine.update_metrics(Some(metrics(0.5, 0.1, 0.9)), None, settings);
         assert!(!off.gate_open);
+    }
+
+    #[test]
+    fn default_gate_sounds_when_hand_is_visible() {
+        // Regression: pinch-hold used to be the default, so simply
+        // raising a hand produced silence.
+        assert_eq!(
+            InstrumentSettings::default().gate_mode,
+            InstrumentGateMode::Always
+        );
+        let mut engine = InstrumentEngine::new();
+        let state = engine.update_metrics(
+            Some(metrics(0.5, 0.8, 0.9)),
+            None,
+            InstrumentSettings::default(),
+        );
+        assert!(state.gate_open);
+        assert!(state.volume > 0.0);
+    }
+
+    #[test]
+    fn pinch_shape_is_not_fist_muted() {
+        // Pinching curls middle/ring/pinky, dropping openness into
+        // what used to be fist territory (old threshold 0.58). That
+        // must neither count as a fist nor mute while pinching.
+        let settings = InstrumentSettings {
+            gate_mode: InstrumentGateMode::PinchHold,
+            ..InstrumentSettings::default()
+        };
+        let mut engine = InstrumentEngine::new();
+        let pinched = engine.update_metrics(Some(metrics(0.5, 0.15, 0.50)), None, settings);
+        assert!(!pinched.muted_by_fist);
+        assert!(pinched.gate_open);
+        assert!(pinched.volume > 0.0);
+
+        // Even a very curled pinch shape is an explicit play signal.
+        let curled_pinch =
+            engine.update_metrics(Some(metrics(0.5, 0.15, 0.30)), None, settings);
+        assert!(!curled_pinch.muted_by_fist);
+        assert!(curled_pinch.gate_open);
+
+        // A real fist (fingers folded, no pinch) still mutes.
+        let fist = engine.update_metrics(Some(metrics(0.5, 0.8, 0.30)), None, settings);
+        assert!(fist.muted_by_fist);
+        assert!(!fist.gate_open);
+    }
+
+    #[test]
+    fn diagnosis_explains_silence() {
+        let settings = InstrumentSettings::default();
+        let mut engine = InstrumentEngine::new();
+
+        let no_hand = engine.update_metrics(None, None, settings);
+        let d = diagnose_instrument(&no_hand, &settings, false, None, true);
+        assert_eq!(d.reason, InstrumentSilenceReason::NoPitchHand);
+
+        let d = diagnose_instrument(&no_hand, &settings, true, None, true);
+        assert_eq!(d.reason, InstrumentSilenceReason::Paused);
+
+        let d = diagnose_instrument(&no_hand, &settings, false, Some("device gone"), false);
+        assert_eq!(d.reason, InstrumentSilenceReason::AudioError);
+        assert!(d.message.contains("device gone"));
+
+        let pinch_settings = InstrumentSettings {
+            gate_mode: InstrumentGateMode::PinchHold,
+            ..settings
+        };
+        let gate_closed =
+            engine.update_metrics(Some(metrics(0.5, 0.62, 0.9)), None, pinch_settings);
+        let d = diagnose_instrument(&gate_closed, &pinch_settings, false, None, true);
+        assert_eq!(d.reason, InstrumentSilenceReason::GateClosed);
+        assert!(d.message.contains("0.62"));
+
+        let fist = engine.update_metrics(Some(metrics(0.5, 0.8, 0.3)), None, settings);
+        let d = diagnose_instrument(&fist, &settings, false, None, true);
+        assert_eq!(d.reason, InstrumentSilenceReason::FistMuted);
+
+        let silent_volume = InstrumentSettings {
+            master_volume: 0.0,
+            ..settings
+        };
+        let sounding_shape =
+            engine.update_metrics(Some(metrics(0.5, 0.8, 0.9)), None, silent_volume);
+        let d = diagnose_instrument(&sounding_shape, &silent_volume, false, None, true);
+        assert_eq!(d.reason, InstrumentSilenceReason::VolumeZero);
+
+        let sounding = engine.update_metrics(Some(metrics(0.5, 0.8, 0.9)), None, settings);
+        let d = diagnose_instrument(&sounding, &settings, false, None, true);
+        assert_eq!(d.reason, InstrumentSilenceReason::Sounding);
     }
 
     #[test]

@@ -17,6 +17,12 @@ struct SharedParams {
     vibrato_depth_cents: AtomicU32,
     portamento_ms: AtomicU32,
     enabled: AtomicBool,
+    /// Remaining test-tone samples. The test tone bypasses the gate
+    /// and hand tracking so the user can tell whether the audio path
+    /// itself works.
+    test_tone_samples: AtomicU32,
+    test_tone_gain: AtomicU32,
+    stream_failed: AtomicBool,
 }
 
 impl SharedParams {
@@ -28,6 +34,9 @@ impl SharedParams {
             vibrato_depth_cents: AtomicU32::new(8.0f32.to_bits()),
             portamento_ms: AtomicU32::new(45.0f32.to_bits()),
             enabled: AtomicBool::new(false),
+            test_tone_samples: AtomicU32::new(0),
+            test_tone_gain: AtomicU32::new(0.35f32.to_bits()),
+            stream_failed: AtomicBool::new(false),
         }
     }
 
@@ -73,15 +82,42 @@ impl SynthState {
     }
 
     fn next_sample(&mut self, params: &SharedParams) -> f32 {
-        let target_frequency = load_f32(&params.frequency_hz);
-        let target_gain = if params.enabled.load(Ordering::Relaxed) {
+        // Test tone overrides everything (including the paused /
+        // gate-closed silence) for its remaining duration.
+        let test_remaining = params.test_tone_samples.load(Ordering::Relaxed);
+        let test_active = test_remaining > 0;
+        if test_active {
+            params
+                .test_tone_samples
+                .store(test_remaining - 1, Ordering::Relaxed);
+        }
+        let target_frequency = if test_active {
+            440.0
+        } else {
+            load_f32(&params.frequency_hz)
+        };
+        let target_gain = if test_active {
+            load_f32(&params.test_tone_gain)
+        } else if params.enabled.load(Ordering::Relaxed) {
             load_f32(&params.gain)
         } else {
             0.0
         };
-        let target_brightness = load_f32(&params.brightness);
-        let vibrato_cents = load_f32(&params.vibrato_depth_cents);
-        let portamento_ms = load_f32(&params.portamento_ms);
+        let target_brightness = if test_active {
+            0.55
+        } else {
+            load_f32(&params.brightness)
+        };
+        let vibrato_cents = if test_active {
+            0.0
+        } else {
+            load_f32(&params.vibrato_depth_cents)
+        };
+        let portamento_ms = if test_active {
+            10.0
+        } else {
+            load_f32(&params.portamento_ms)
+        };
 
         // Pitch smoothing in log domain = constant musical glide rate.
         // A 45 ms time constant feels like theremin portamento without
@@ -214,6 +250,22 @@ impl AudioEngine {
     pub fn silence(&self) {
         self.params.enabled.store(false, Ordering::Relaxed);
     }
+
+    /// Play a short 440 Hz tone independent of hand tracking and the
+    /// gate, to isolate "audio path broken" from "gate never opened".
+    pub fn play_test_tone(&self, gain: f32) {
+        self.params
+            .test_tone_gain
+            .store(gain.clamp(0.05, 0.8).to_bits(), Ordering::Relaxed);
+        let samples = (self.sample_rate as f32 * 0.9) as u32;
+        self.params
+            .test_tone_samples
+            .store(samples, Ordering::Relaxed);
+    }
+
+    pub fn stream_failed(&self) -> bool {
+        self.params.stream_failed.load(Ordering::Relaxed)
+    }
 }
 
 fn build_stream<T>(
@@ -226,6 +278,7 @@ where
     T: cpal::SizedSample + cpal::FromSample<f32>,
 {
     let mut synth = SynthState::new(config.sample_rate.0 as f32);
+    let error_params = params.clone();
     device
         .build_output_stream(
             config,
@@ -238,6 +291,7 @@ where
                 }
             },
             move |err| {
+                error_params.stream_failed.store(true, Ordering::Relaxed);
                 tracing::warn!("オーディオストリームエラー: {err}");
             },
             None,
@@ -268,6 +322,27 @@ mod tests {
         let _ = synth.next_sample(&params);
         assert!(synth.current_gain < before_release);
         assert!(synth.current_gain > 0.99, "release must decay, not cut");
+        for _ in 0..96_000 {
+            let _ = synth.next_sample(&params);
+        }
+        assert_eq!(synth.current_gain, 0.0);
+    }
+
+    #[test]
+    fn test_tone_bypasses_disabled_gate() {
+        let params = SharedParams::new();
+        params.store(220.0, 0.0, 0.5, 0.0, 10.0);
+        params.enabled.store(false, Ordering::Relaxed);
+        params
+            .test_tone_samples
+            .store(48_000, Ordering::Relaxed);
+        let mut synth = SynthState::new(48_000.0);
+        let mut peak = 0.0f32;
+        for _ in 0..24_000 {
+            peak = peak.max(synth.next_sample(&params).abs());
+        }
+        assert!(peak > 0.1, "test tone must sound, peak {peak}");
+        // After the countdown ends the disabled gate is silent again.
         for _ in 0..96_000 {
             let _ = synth.next_sample(&params);
         }
