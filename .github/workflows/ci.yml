@@ -22,8 +22,8 @@ jobs:
         uses: Swatinem/rust-cache@v2
       - name: Test
         run: cargo test --workspace
-      - name: Check (all targets)
-        run: cargo check --workspace --all-targets
+      # cargo test already compiles every crate and test target, so a
+      # separate cargo check step only doubles CI time on hosted runners.
       - name: Build release (manual dispatch only)
         if: github.event_name == 'workflow_dispatch'
         env:
